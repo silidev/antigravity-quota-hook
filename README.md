@@ -7,7 +7,7 @@ Privates Antigravity-Plugin, das über einen `PostInvocation`-Hook direkt vor je
 - **Auslösezeitpunkt:** Läuft nur dann, wenn der letzte `PLANNER_RESPONSE`-Eintrag im Transkript keine `tool_calls` enthält (also sobald der Agent fertig ist und auf eine Nutzereingabe wartet).
 - **Übersprungene Modelle:** Alle **Gemini 4 Hydrogen**-Stufen (`Low`, `Medium`, `High`, `XHigh`) werden übersprungen, damit kurze Wartezeiten nicht verlängert werden.
 - **Anzeige:** Nutzt `errorMessage.userMessage`, sodass die Zeile zuverlässig am Turn-Ende im Chat erscheint, ohne Tokens ans Modell zu senden:
-  `Quota: 88,9%, -1,1pp [seit 15:16] Resets in 4 days.`
+  `Quota: 88,9%, -1,1pp [5,0 min] Resets in 4 days.`
 - **Zustandsspeicher:** Speichert den letzten Messwert in `quota-state.json` (unter `PLUGIN_DATA`, sonst `.state/`).
 
 ## Tests

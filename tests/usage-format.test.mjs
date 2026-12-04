@@ -1,7 +1,7 @@
 import {
   computeBucketDelta,
   extractGroupSnapshot,
-  formatLocalTimeHHMM,
+  formatElapsedMinutesDe,
   formatQuotaMarkdown,
   formatResetInDays,
   parseUsageJson,
@@ -111,9 +111,23 @@ function testFormatResetInDays() {
   );
 }
 
+function testFormatElapsedMinutesDe() {
+  assertEquals(
+    formatElapsedMinutesDe('2026-12-04T12:40:00Z', '2026-12-04T12:45:00Z'),
+    '5,0 min',
+  );
+  assertEquals(
+    formatElapsedMinutesDe('2026-12-04T12:40:00Z', '2026-12-04T12:40:18Z'),
+    '0,3 min',
+  );
+  assertEquals(
+    formatElapsedMinutesDe('2026-12-04T12:45:00Z', '2026-12-04T12:40:00Z'),
+    '',
+  );
+}
+
 function testFormatQuotaMarkdownInitialDeltaPositiveAndThirdParty() {
   const prevIso = '2026-12-04T12:40:00Z';
-  const expectedTime = formatLocalTimeHHMM(prevIso);
 
   const currGemini = {
     groupName: 'Gemini Models',
@@ -136,7 +150,7 @@ function testFormatQuotaMarkdownInitialDeltaPositiveAndThirdParty() {
 
   assertEquals(
     formatQuotaMarkdown(currGemini, prevGemini),
-    `Quota: 88,9%, -1,1pp [seit ${expectedTime}] Resets in 4 days.`,
+    'Quota: 88,9%, -1,1pp [5,0 min] Resets in 4 days.',
   );
 
   const refilledGemini = {
@@ -148,7 +162,7 @@ function testFormatQuotaMarkdownInitialDeltaPositiveAndThirdParty() {
 
   assertEquals(
     formatQuotaMarkdown(refilledGemini, prevGemini),
-    `Quota: 100,0%, +10,0pp [seit ${expectedTime}] Resets in 7 days.`,
+    'Quota: 100,0%, +10,0pp [80,0 min] Resets in 7 days.',
   );
 
   const groups = parseUsageJson(SAMPLE_USAGE_JSON);
@@ -167,6 +181,7 @@ export function runUsageFormatTests() {
     testParseAndSelectQuotaGroup,
     testComputeBucketDeltaHandlesInitialNegativeZeroAndPositive,
     testFormatResetInDays,
+    testFormatElapsedMinutesDe,
     testFormatQuotaMarkdownInitialDeltaPositiveAndThirdParty,
   ]);
 }

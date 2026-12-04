@@ -114,19 +114,28 @@ export function formatDeltaPpDe(deltaPp) {
 }
 
 /**
- * Formatiert einen ISO-Zeitstempel als lokale Uhrzeit (HH:MM).
+ * Formatiert die Messdauer zwischen zwei ISO-Zeitstempeln in Minuten mit einer Nachkommastelle.
  */
-export function formatLocalTimeHHMM(isoString) {
-  if (typeof isoString !== 'string' || !isoString.trim()) {
+export function formatElapsedMinutesDe(prevIso, currIso) {
+  if (
+    typeof prevIso !== 'string' ||
+    !prevIso.trim() ||
+    typeof currIso !== 'string' ||
+    !currIso.trim()
+  ) {
     return '';
   }
-  const date = new Date(isoString);
-  if (Number.isNaN(date.getTime())) {
+  const prevDate = new Date(prevIso);
+  const currDate = new Date(currIso);
+  if (Number.isNaN(prevDate.getTime()) || Number.isNaN(currDate.getTime())) {
     return '';
   }
-  const hours = String(date.getHours()).padStart(2, '0');
-  const minutes = String(date.getMinutes()).padStart(2, '0');
-  return `${hours}:${minutes}`;
+  const diffMs = currDate.getTime() - prevDate.getTime();
+  if (diffMs < 0) {
+    return '';
+  }
+  const minutes = diffMs / 60_000;
+  return `${minutes.toFixed(1).replace('.', ',')} min`;
 }
 
 function formatWeeklyPart(prevBucket, currBucket) {
@@ -183,12 +192,15 @@ export function formatQuotaMarkdown(currSnapshot, prevSnapshot) {
     currSnapshot?.weekly ?? null,
   );
 
-  const prevTime = formatLocalTimeHHMM(prevSnapshot?.measuredAt ?? '');
-  const sinceSuffix = prevTime ? ` [seit ${prevTime}]` : '';
+  const elapsed = formatElapsedMinutesDe(
+    prevSnapshot?.measuredAt ?? '',
+    currSnapshot?.measuredAt ?? '',
+  );
+  const elapsedSuffix = elapsed ? ` [${elapsed}]` : '';
   const resetSuffix = formatResetInDays(
     currSnapshot?.weekly?.resetTime ?? '',
     currSnapshot?.measuredAt ?? '',
   );
 
-  return `${prefix}: ${weeklyPart}${sinceSuffix}${resetSuffix}`;
+  return `${prefix}: ${weeklyPart}${elapsedSuffix}${resetSuffix}`;
 }
