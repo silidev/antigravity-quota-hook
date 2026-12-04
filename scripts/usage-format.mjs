@@ -1,23 +1,23 @@
 /**
- * Parst die JSON-Ausgabe von `agy usage --json` und extrahiert die Quota-Gruppen.
+ * Parses the JSON stdout of `agy usage --json` and returns the quota groups array.
  */
 export function parseUsageJson(rawStdout) {
   let parsed;
   try {
     parsed = JSON.parse(rawStdout);
   } catch (err) {
-    throw new Error(`Ungültiges JSON von agy usage: ${err.message}`);
+    throw new Error(`Invalid JSON from agy usage: ${err.message}`);
   }
 
   const groups = parsed?.command?.data?.groups;
   if (!Array.isArray(groups) || groups.length === 0) {
-    throw new Error('Keine Quota-Gruppen in der Ausgabe von agy usage gefunden.');
+    throw new Error('No quota groups found in agy usage output.');
   }
   return groups;
 }
 
 /**
- * Wählt anhand des aktiven Modellnamens die passende Quota-Gruppe aus.
+ * Selects the quota group matching the active model name.
  */
 export function selectQuotaGroup(groups, modelName) {
   if (!Array.isArray(groups) || groups.length === 0) {
@@ -62,7 +62,7 @@ function normalizeBucket(bucket) {
 }
 
 /**
- * Erstellt einen kompakten Mess-Snapshot für eine Quota-Gruppe.
+ * Builds a compact snapshot for a single quota group.
  */
 export function extractGroupSnapshot(group, measuredAtIso) {
   const buckets = Array.isArray(group?.buckets) ? group.buckets : [];
@@ -70,7 +70,7 @@ export function extractGroupSnapshot(group, measuredAtIso) {
   const weeklyBucket = buckets.find((b) => b?.window === 'weekly') ?? null;
 
   return {
-    groupName: typeof group?.name === 'string' ? group.name : 'Unbekannt',
+    groupName: typeof group?.name === 'string' ? group.name : 'Unknown',
     fiveHour: normalizeBucket(fiveHourBucket),
     weekly: normalizeBucket(weeklyBucket),
     measuredAt: measuredAtIso,
@@ -78,8 +78,7 @@ export function extractGroupSnapshot(group, measuredAtIso) {
 }
 
 /**
- * Berechnet die vorzeichenbehaftete Veränderung (in Prozentpunkten)
- * zwischen vorherigem und aktuellem Quota-Bucket.
+ * Computes the signed percentage-point delta between previous and current buckets.
  */
 export function computeBucketDelta(prevBucket, currBucket) {
   if (!currBucket || typeof currBucket.remainingFraction !== 'number') {
@@ -95,28 +94,28 @@ export function computeBucketDelta(prevBucket, currBucket) {
 }
 
 /**
- * Formatiert eine Prozentzahl im deutschen Format mit einer Nachkommastelle (z. B. 88,9%).
+ * Formats a percentage with one decimal place (e.g. 88.9%).
  */
-export function formatPercentDe(percentNumber) {
-  return `${percentNumber.toFixed(1).replace('.', ',')}%`;
+export function formatPercent(percentNumber) {
+  return `${percentNumber.toFixed(1)}%`;
 }
 
 /**
- * Formatiert eine Prozentpunkt-Differenz mit einer Nachkommastelle (z. B. -1,1pp, +2,0pp, 0,0pp).
+ * Formats a signed percentage-point delta with one decimal place (e.g. -1.1pp, +2.0pp, 0.0pp).
  */
-export function formatDeltaPpDe(deltaPp) {
+export function formatDeltaPp(deltaPp) {
   const rounded = Math.round(deltaPp * 10) / 10;
   if (rounded === 0) {
-    return '0,0pp';
+    return '0.0pp';
   }
-  const formatted = Math.abs(rounded).toFixed(1).replace('.', ',');
+  const formatted = Math.abs(rounded).toFixed(1);
   return rounded > 0 ? `+${formatted}pp` : `-${formatted}pp`;
 }
 
 /**
- * Formatiert die Messdauer zwischen zwei ISO-Zeitstempeln in Minuten mit einer Nachkommastelle.
+ * Formats the elapsed duration between two ISO timestamps in minutes with one decimal place.
  */
-export function formatElapsedMinutesDe(prevIso, currIso) {
+export function formatElapsedMinutes(prevIso, currIso) {
   if (
     typeof prevIso !== 'string' ||
     !prevIso.trim() ||
@@ -135,25 +134,25 @@ export function formatElapsedMinutesDe(prevIso, currIso) {
     return '';
   }
   const minutes = diffMs / 60_000;
-  return `${minutes.toFixed(1).replace('.', ',')} min`;
+  return `${minutes.toFixed(1)} min`;
 }
 
 function formatWeeklyPart(prevBucket, currBucket) {
   const delta = computeBucketDelta(prevBucket, currBucket);
   if (delta.kind === 'missing') {
-    return 'k. A.';
+    return 'N/A';
   }
 
-  const remainingText = formatPercentDe(currBucket.remainingFraction * 100);
+  const remainingText = formatPercent(currBucket.remainingFraction * 100);
   if (delta.kind === 'delta') {
-    return `${remainingText}, ${formatDeltaPpDe(delta.deltaPp)}`;
+    return `${remainingText}, ${formatDeltaPp(delta.deltaPp)}`;
   }
   return remainingText;
 }
 
 /**
- * Berechnet den Hinweis " Resets in X days." aus resetTime und measuredAt.
- * Gibt bei fehlendem, ungültigem oder bereits vergangenem resetTime "" zurück.
+ * Formats the " Resets in X days." suffix from resetTime and measuredAt.
+ * Returns "" when resetTime is missing, invalid, or in the past.
  */
 export function formatResetInDays(resetTimeIso, measuredAtIso) {
   if (typeof resetTimeIso !== 'string' || !resetTimeIso.trim()) {
@@ -181,7 +180,7 @@ export function formatResetInDays(resetTimeIso, measuredAtIso) {
 }
 
 /**
- * Erzeugt die einzeilige deutsche Anzeige für den Chat (nur Wochen-Quota).
+ * Builds the single-line chat quota message (weekly quota only).
  */
 export function formatQuotaMarkdown(currSnapshot, prevSnapshot) {
   const isGemini = /gemini/i.test(currSnapshot?.groupName ?? '');
@@ -192,7 +191,7 @@ export function formatQuotaMarkdown(currSnapshot, prevSnapshot) {
     currSnapshot?.weekly ?? null,
   );
 
-  const elapsed = formatElapsedMinutesDe(
+  const elapsed = formatElapsedMinutes(
     prevSnapshot?.measuredAt ?? '',
     currSnapshot?.measuredAt ?? '',
   );

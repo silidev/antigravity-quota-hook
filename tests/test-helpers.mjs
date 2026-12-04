@@ -40,20 +40,20 @@ function deepEqual(a, b) {
 }
 
 /**
- * Vergleicht Ist- und Sollwert strikt (bei Objekten/Arrays tief).
+ * Strictly compares actual and expected values (deep comparison for objects/arrays).
  */
 export function assertEquals(actual, expected, message = '') {
   if (!deepEqual(actual, expected)) {
     const prefix = message ? `${message} — ` : '';
     throw new Error(
-      `${prefix}Erwartet: ${JSON.stringify(expected)}, erhalten: ${JSON.stringify(actual)}`,
+      `${prefix}Expected: ${JSON.stringify(expected)}, received: ${JSON.stringify(actual)}`,
     );
   }
 }
 
 /**
- * Führt eine Liste benannter Testfunktionen aus und protokolliert Fehler inklusive
- * Funktionsname, Dateiname und vollständigem Dateipfad.
+ * Runs a list of named test functions and logs failures with test function name,
+ * file name, and full absolute file path.
  */
 export function runTests(fileUrl, testFunctions) {
   const fullPath = fileURLToPath(fileUrl);
@@ -62,7 +62,7 @@ export function runTests(fileUrl, testFunctions) {
   let failed = 0;
 
   for (const fn of testFunctions) {
-    const testName = fn.name || '<anonym>';
+    const testName = fn.name || '<anonymous>';
     try {
       fn();
       passed += 1;
@@ -70,7 +70,7 @@ export function runTests(fileUrl, testFunctions) {
       failed += 1;
       const details = err instanceof Error ? err.message : String(err);
       console.error(
-        `[FEHLER] Testfunktion: ${testName} | Datei: ${fileName} | Pfad: ${fullPath}\n  -> ${details}`,
+        `[FAIL] Function: ${testName} | File: ${fileName} | Path: ${fullPath}\n  -> ${details}`,
       );
     }
   }

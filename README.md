@@ -1,17 +1,23 @@
 # Antigravity Quota Hook
 
-Privates Antigravity-Plugin, das über einen `PostInvocation`-Hook direkt vor jeder neuen Nutzereingabe den aktuellen Quota-Stand per `agy usage --json` abruft und den Verbrauch seit der letzten Messung kompakt im Chat einblendet.
+An Antigravity plugin that runs a `PostInvocation` hook right before the user needs to provide input again, queries `agy usage --json`, and displays your remaining weekly quota and consumption delta inline in the chat.
 
-## Funktionsweise
+## How It Works
 
-- **Auslösezeitpunkt:** Läuft nur dann, wenn der letzte `PLANNER_RESPONSE`-Eintrag im Transkript keine `tool_calls` enthält (also sobald der Agent fertig ist und auf eine Nutzereingabe wartet).
-- **Übersprungene Modelle:** Alle **Gemini 4 Hydrogen**-Stufen (`Low`, `Medium`, `High`, `XHigh`) werden übersprungen, damit kurze Wartezeiten nicht verlängert werden.
-- **Anzeige:** Nutzt `errorMessage.userMessage`, sodass die Zeile zuverlässig am Turn-Ende im Chat erscheint, ohne Tokens ans Modell zu senden:
-  `Quota: 88,9%, -1,1pp [5,0 min] Resets in 4 days.`
-- **Zustandsspeicher:** Speichert den letzten Messwert in `quota-state.json` (unter `PLUGIN_DATA`, sonst `.state/`).
+- **Trigger timing:** Only queries `agy usage --json` when the latest `PLANNER_RESPONSE` in the conversation transcript has no `tool_calls` (i.e. the agent is finished and waiting for user input). Intermediate tool-calling steps return immediately without delay.
+- **Skipped models:** All **Gemini 4 Hydrogen** tiers (`Low`, `Medium`, `High`, `XHigh`) are skipped so quick interactive turns stay fast.
+- **Inline output:** Uses `errorMessage.userMessage` so the quota line renders reliably at the end of a turn without sending any extra tokens to the model:
+  `Quota: 88.9%, -1.1pp [5.0 min] Resets in 4 days.`
+- **State persistence:** Stores the previous measurement in `quota-state.json` under `PLUGIN_DATA` (falling back to `.state/` inside the plugin directory).
+
+## Installation
+
+1. Clone this repository to a local folder.
+2. Register the folder in `~/.gemini/config/plugins.json` (or place the plugin inside `~/.gemini/config/plugins/`).
+3. Ensure the Antigravity CLI (`agy`) and Node.js are available on your `PATH`.
 
 ## Tests
 
-```powershell
+```bash
 node tests/run-tests.mjs
 ```

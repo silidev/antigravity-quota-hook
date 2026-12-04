@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 
 /**
- * Parst den Inhalt einer JSONL-Transkriptdatei in einzelne Step-Objekte.
- * Leere oder fehlerhafte Zeilen werden sicher übersprungen.
+ * Parses a JSONL transcript string into an array of step objects.
+ * Blank or malformed lines are safely skipped.
  */
 export function parseTranscriptLines(rawText) {
   if (typeof rawText !== 'string' || !rawText.trim()) {
@@ -21,15 +21,15 @@ export function parseTranscriptLines(rawText) {
         steps.push(parsed);
       }
     } catch {
-      // Unvollständige oder fehlerhafte Zeilen ignorieren
+      // Ignore incomplete or malformed lines
     }
   }
   return steps;
 }
 
 /**
- * Sucht rückwärts ab dem Transkript-Ende nach dem letzten PLANNER_RESPONSE-Step
- * im aktuellen Nutzer-Turn und prüft, ob danach noch GENERIC-Toolergebnisse folgen.
+ * Walks backwards from the end of the transcript to find the latest
+ * PLANNER_RESPONSE in the current user turn and checks for trailing tool results.
  */
 export function findLatestPlannerStep(steps) {
   if (!Array.isArray(steps) || steps.length === 0) {
@@ -62,8 +62,8 @@ export function findLatestPlannerStep(steps) {
 }
 
 /**
- * Gibt true zurück, wenn der Agent aktuell fertig ist und wieder auf eine
- * Nutzereingabe wartet (letzter PLANNER_RESPONSE ohne tool_calls und ohne nachfolgende Tool-Ergebnisse).
+ * Returns true when the agent has finished and is waiting for user input
+ * (latest PLANNER_RESPONSE has no tool_calls and no trailing tool results).
  */
 export function isWaitingForUserInput(steps) {
   const { plannerStep, hasTrailingToolResults } = findLatestPlannerStep(steps);
@@ -76,8 +76,8 @@ export function isWaitingForUserInput(steps) {
 }
 
 /**
- * Ermittelt das aktive Modell aus dem letzten PLANNER_RESPONSE-Step oder
- * alternativ aus dem Hook-Eingabeobjekt.
+ * Resolves the active model ID from the latest PLANNER_RESPONSE step,
+ * falling back to the hook stdin payload.
  */
 export function resolveActiveModel(hookInput, plannerStep) {
   if (typeof plannerStep?.model === 'string' && plannerStep.model.trim()) {
@@ -90,14 +90,14 @@ export function resolveActiveModel(hookInput, plannerStep) {
 }
 
 /**
- * Prüft, ob das aktive Modell übersprungen werden soll (alle Gemini-4-Hydrogen-Stufen).
+ * Returns true if the active model should be skipped (all Gemini 4 Hydrogen tiers).
  */
 export function isSkippedModel(modelName) {
   return typeof modelName === 'string' && /hydrogen/i.test(modelName);
 }
 
 /**
- * Liest eine Transkriptdatei sicher ein und liefert die geparsten Steps.
+ * Safely reads a JSONL transcript file and returns parsed step objects.
  */
 export function readTranscriptSteps(transcriptPath) {
   if (typeof transcriptPath !== 'string' || !transcriptPath.trim()) {

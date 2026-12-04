@@ -2,8 +2,8 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 /**
- * Ermittelt das Verzeichnis für persistente Quota-Messwerte.
- * Bevorzugt PLUGIN_DATA (von Antigravity bereitgestellt), sonst .state im Plugin.
+ * Resolves the directory used to persist previous quota snapshots.
+ * Prefers PLUGIN_DATA (provided by Antigravity), otherwise falls back to .state/.
  */
 export function resolveStateDir(pluginRoot, env = process.env) {
   if (typeof env?.PLUGIN_DATA === 'string' && env.PLUGIN_DATA.trim()) {
@@ -13,7 +13,7 @@ export function resolveStateDir(pluginRoot, env = process.env) {
 }
 
 /**
- * Lädt den zuletzt gespeicherten Quota-Zustand sicher aus einer JSON-Datei.
+ * Safely loads the previously saved quota state from JSON.
  */
 export function loadQuotaState(stateFilePath) {
   try {
@@ -23,13 +23,13 @@ export function loadQuotaState(stateFilePath) {
       return { groups: parsed.groups };
     }
   } catch {
-    // Fehlende oder beschädigte Datei wird mit leerem Zustand initialisiert
+    // Missing or corrupt file falls back to an empty state
   }
   return { groups: {} };
 }
 
 /**
- * Speichert den aktuellen Quota-Zustand atomar/formatiert in die JSON-Datei.
+ * Persists the current quota state to disk.
  */
 export function saveQuotaState(stateFilePath, state) {
   mkdirSync(path.dirname(stateFilePath), { recursive: true });

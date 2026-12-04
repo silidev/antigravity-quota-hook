@@ -27,7 +27,7 @@ function logHookError(stateDir, error) {
     mkdirSync(stateDir, { recursive: true });
     appendFileSync(path.join(stateDir, 'last-error.log'), line, 'utf8');
   } catch {
-    // Sekundären Schreibfehler ignorieren
+    // Ignore secondary logging failures
   }
   process.stderr.write(`antigravity-quota-hook: ${message}\n`);
 }

@@ -1,6 +1,6 @@
 {
   "name": "antigravity-quota-hook",
   "displayName": "Antigravity Quota Hook",
-  "description": "Zeigt am Ende jedes Agenten-Turns (vor der nächsten Nutzereingabe) den Quota-Verbrauch seit der letzten Messung und den Reststand an. Überspringt Gemini-4-Hydrogen-Modelle.",
+  "description": "Displays remaining weekly quota, percentage-point delta since the last measurement, elapsed duration, and reset countdown at the end of each agent turn (skipping Gemini 4 Hydrogen models).",
   "version": "1.0.0"
 }

@@ -1,8 +1,8 @@
 # AGENTS.md – Antigravity Quota Hook
 
-Wichtige Plattform-Details für künftige Änderungen:
+Non-obvious platform details for future maintenance:
 
-- **Sichtbare Ausgabe ohne Modell-Tokens:** Am Turn-Ende von `PostInvocation` (ohne `tool_calls`) verwirft Antigravity `systemMessage` (auch mit `metadata.user_markdown`). Stattdessen wird `injectSteps: [{ errorMessage: { userMessage: "..." } }]` zuverlässig direkt im Chat gerendert, ohne Tokens ans Modell zu senden (Achtung: in nicht-interaktivem `agy -p`-Modus markiert `errorMessage` den Turn mit Exit-Code != 0).
-- **Turn-Ende-Erkennung:** `PostInvocation` feuert nach jedem Modell-Aufruf. Ein echtes Turn-Ende (Warten auf Nutzereingabe) liegt vor, wenn im Transkript (`transcriptPath`) nach dem letzten `USER_INPUT` der letzte Step ein `PLANNER_RESPONSE` ohne `tool_calls` ist und kein `GENERIC`-Step mehr folgt. Tool-Freigabe-Dialoge mitten in einem Turn lösen `PostInvocation` nicht aus.
-- **`agy usage --json`:** Liefert genaue Nachkommastellen in `command.data.groups[].buckets[].remaining_fraction` und dauert ca. 3 Sekunden (synchron blockierend im Hook).
-- **Persistenz:** Wenn Antigravity `PLUGIN_DATA` setzt, wird `quota-state.json` dort abgelegt; lokal/in Tests dient `.state/` als Fallback.
+- **Visible output without model tokens:** At the end of a `PostInvocation` turn (no `tool_calls`), Antigravity ignores `systemMessage` steps (including `metadata.user_markdown`). Returning `injectSteps: [{ errorMessage: { userMessage: "..." } }]` renders reliably inline in the chat without sending tokens to the model (note: in non-interactive `agy -p` mode, `errorMessage` marks the turn with a non-zero exit code).
+- **Turn-end detection:** `PostInvocation` fires after every model invocation. A true turn-end (waiting for user input) is detected when the latest step after the last `USER_INPUT` in `transcriptPath` is a `PLANNER_RESPONSE` with no `tool_calls` and no trailing `GENERIC` tool-result steps. Mid-turn permission prompts do not trigger `PostInvocation`.
+- **`agy usage --json`:** Returns full floating-point precision in `command.data.groups[].buckets[].remaining_fraction` and takes ~3 seconds synchronously. Its `reset_time` can shift slightly between calls, so delta calculation must not treat `reset_time` changes as a reset.
+- **Persistence:** Uses `PLUGIN_DATA` when set by Antigravity, otherwise falls back to `.state/quota-state.json`.

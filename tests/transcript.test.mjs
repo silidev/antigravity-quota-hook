@@ -10,13 +10,13 @@ function testParseTranscriptLinesSkipsMalformedAndEmptyLines() {
   const raw = [
     '',
     '{"type":"USER_INPUT","content":"hi"}',
-    '{kaputtes-json',
+    '{broken-json',
     '{"type":"PLANNER_RESPONSE","model":"gemini-4-neon-high"}',
     '   ',
   ].join('\n');
 
   const steps = parseTranscriptLines(raw);
-  assertEquals(steps.length, 2, 'Nur gültige JSON-Zeilen parsen');
+  assertEquals(steps.length, 2, 'Only valid JSON lines should be parsed');
   assertEquals(steps[0].type, 'USER_INPUT');
   assertEquals(steps[1].model, 'gemini-4-neon-high');
 }
@@ -26,7 +26,7 @@ function testIsWaitingForUserInputTrueOnFinalPlannerResponseWithoutToolCalls() {
     { type: 'USER_INPUT' },
     { type: 'PLANNER_RESPONSE', model: 'gemini-4-neon-high', tool_calls: [{ name: 'run_command' }] },
     { type: 'GENERIC', content: 'ok' },
-    { type: 'PLANNER_RESPONSE', model: 'gemini-4-neon-high', content: 'Fertig!' },
+    { type: 'PLANNER_RESPONSE', model: 'gemini-4-neon-high', content: 'Done!' },
   ];
   assertEquals(isWaitingForUserInput(steps), true);
 }
@@ -49,8 +49,8 @@ function testIsWaitingForUserInputFalseWhenPlannerHasToolCallsWithoutTrailingSte
 }
 
 function testIsWaitingForUserInputFalseOnUserInputOnlyOrEmpty() {
-  assertEquals(isWaitingForUserInput([]), false, 'Leeres Transkript');
-  assertEquals(isWaitingForUserInput([{ type: 'USER_INPUT' }]), false, 'Nur USER_INPUT');
+  assertEquals(isWaitingForUserInput([]), false, 'Empty transcript');
+  assertEquals(isWaitingForUserInput([{ type: 'USER_INPUT' }]), false, 'Only USER_INPUT');
 }
 
 function testResolveActiveModelPrefersPlannerStepModel() {

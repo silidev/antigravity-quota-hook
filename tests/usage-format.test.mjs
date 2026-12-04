@@ -1,7 +1,7 @@
 import {
   computeBucketDelta,
   extractGroupSnapshot,
-  formatElapsedMinutesDe,
+  formatElapsedMinutes,
   formatQuotaMarkdown,
   formatResetInDays,
   parseUsageJson,
@@ -111,17 +111,17 @@ function testFormatResetInDays() {
   );
 }
 
-function testFormatElapsedMinutesDe() {
+function testFormatElapsedMinutes() {
   assertEquals(
-    formatElapsedMinutesDe('2026-12-04T12:40:00Z', '2026-12-04T12:45:00Z'),
-    '5,0 min',
+    formatElapsedMinutes('2026-12-04T12:40:00Z', '2026-12-04T12:45:00Z'),
+    '5.0 min',
   );
   assertEquals(
-    formatElapsedMinutesDe('2026-12-04T12:40:00Z', '2026-12-04T12:40:18Z'),
-    '0,3 min',
+    formatElapsedMinutes('2026-12-04T12:40:00Z', '2026-12-04T12:40:18Z'),
+    '0.3 min',
   );
   assertEquals(
-    formatElapsedMinutesDe('2026-12-04T12:45:00Z', '2026-12-04T12:40:00Z'),
+    formatElapsedMinutes('2026-12-04T12:45:00Z', '2026-12-04T12:40:00Z'),
     '',
   );
 }
@@ -138,7 +138,7 @@ function testFormatQuotaMarkdownInitialDeltaPositiveAndThirdParty() {
 
   assertEquals(
     formatQuotaMarkdown(currGemini, null),
-    'Quota: 88,9% Resets in 4 days.',
+    'Quota: 88.9% Resets in 4 days.',
   );
 
   const prevGemini = {
@@ -150,7 +150,7 @@ function testFormatQuotaMarkdownInitialDeltaPositiveAndThirdParty() {
 
   assertEquals(
     formatQuotaMarkdown(currGemini, prevGemini),
-    'Quota: 88,9%, -1,1pp [5,0 min] Resets in 4 days.',
+    'Quota: 88.9%, -1.1pp [5.0 min] Resets in 4 days.',
   );
 
   const refilledGemini = {
@@ -162,7 +162,7 @@ function testFormatQuotaMarkdownInitialDeltaPositiveAndThirdParty() {
 
   assertEquals(
     formatQuotaMarkdown(refilledGemini, prevGemini),
-    'Quota: 100,0%, +10,0pp [80,0 min] Resets in 7 days.',
+    'Quota: 100.0%, +10.0pp [80.0 min] Resets in 7 days.',
   );
 
   const groups = parseUsageJson(SAMPLE_USAGE_JSON);
@@ -172,7 +172,7 @@ function testFormatQuotaMarkdownInitialDeltaPositiveAndThirdParty() {
   );
   assertEquals(
     formatQuotaMarkdown(claudeSnap, null),
-    'Quota (Claude and GPT models): 98,5% Resets in 4 days.',
+    'Quota (Claude and GPT models): 98.5% Resets in 4 days.',
   );
 }
 
@@ -181,7 +181,7 @@ export function runUsageFormatTests() {
     testParseAndSelectQuotaGroup,
     testComputeBucketDeltaHandlesInitialNegativeZeroAndPositive,
     testFormatResetInDays,
-    testFormatElapsedMinutesDe,
+    testFormatElapsedMinutes,
     testFormatQuotaMarkdownInitialDeltaPositiveAndThirdParty,
   ]);
 }

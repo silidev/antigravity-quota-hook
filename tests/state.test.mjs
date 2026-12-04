@@ -20,7 +20,7 @@ function testLoadAndSaveQuotaStateRoundtripAndCorruptFallback() {
   try {
     const stateFile = path.join(tmpDir, 'nested', 'quota-state.json');
 
-    assertEquals(loadQuotaState(stateFile), { groups: {} }, 'Fehlende Datei');
+    assertEquals(loadQuotaState(stateFile), { groups: {} }, 'Missing file');
 
     const sampleState = {
       groups: {
@@ -34,10 +34,10 @@ function testLoadAndSaveQuotaStateRoundtripAndCorruptFallback() {
     };
 
     saveQuotaState(stateFile, sampleState);
-    assertEquals(loadQuotaState(stateFile), sampleState, 'Roundtrip speichern/laden');
+    assertEquals(loadQuotaState(stateFile), sampleState, 'Save and load roundtrip');
 
-    writeFileSync(stateFile, '{ungültig', 'utf8');
-    assertEquals(loadQuotaState(stateFile), { groups: {} }, 'Beschädigtes JSON');
+    writeFileSync(stateFile, '{invalid', 'utf8');
+    assertEquals(loadQuotaState(stateFile), { groups: {} }, 'Corrupt JSON fallback');
   } finally {
     rmSync(tmpDir, { recursive: true, force: true });
   }
