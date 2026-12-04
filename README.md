@@ -1,23 +1,38 @@
 # Antigravity Quota Hook
 
-An Antigravity plugin that runs a `PostInvocation` hook right before the user needs to provide input again, queries `agy usage --json`, and displays your remaining weekly quota and consumption delta inline in the chat.
+A lightweight Google Antigravity plugin that shows your remaining weekly quota right in the chat whenever the agent finishes a reply and waits for your next message.
 
-## How It Works
+## What You See in Chat
 
-- **Trigger timing:** Only queries `agy usage --json` when the latest `PLANNER_RESPONSE` in the conversation transcript has no `tool_calls` (i.e. the agent is finished and waiting for user input). Intermediate tool-calling steps return immediately without delay.
-- **Skipped models:** All **Gemini 4 Hydrogen** tiers (`Low`, `Medium`, `High`, `XHigh`) are skipped so quick interactive turns stay fast.
-- **Inline output:** Uses `errorMessage.userMessage` so the quota line renders reliably at the end of a turn without sending any extra tokens to the model:
-  `Quota: 88.9%, -1.1pp [5.0 min] Resets in 4 days.`
-- **State persistence:** Stores the previous measurement in `quota-state.json` under `PLUGIN_DATA` (falling back to `.state/` inside the plugin directory).
+After each finished reply, a single line appears below the agent's message:
+
+```text
+Quota: 88.9%, -1.1pp [5.0 min] Resets in 4 days.
+```
+
+Each part means:
+
+- **`Quota:`** — Label for Gemini models. When using Claude or GPT models, the model group is shown in parentheses (e.g. `Quota (Claude and GPT models):`).
+- **`88.9%`** — Your remaining weekly quota for that model group.
+- **`-1.1pp`** — The change in remaining weekly quota (in percentage points) since the previous measurement.
+  - Because this compares your current account quota against the previous check, it also reflects any quota used by other chats or skipped fast-model turns in the meantime.
+  - A positive value (e.g. `+10.0pp`) appears if your quota refilled or reset since the last check.
+  - Omitted on the very first measurement.
+- **`[5.0 min]`** — The time in minutes that has passed since the previous quota measurement—in other words, the time span over which the `-1.1pp` change occurred. Omitted on the very first measurement.
+- **`Resets in 4 days.`** — Approximate number of days until your weekly quota resets (`<1 day` when less than 12 hours remain; omitted when no reset timer is active).
+
+> **Note on appearance:** Antigravity displays this line with an `Error` label in the chat UI. This is expected—nothing went wrong and your conversation is unaffected.
+
+## When It Appears
+
+- Shown automatically only when the agent finishes and waits for your next input (never during intermediate steps).
+- Automatically skipped for all **Gemini 4 Hydrogen** models (`Low`, `Medium`, `High`, `XHigh`) so quick replies remain instant.
+- Adds roughly 3 seconds right before your next input prompt appears.
 
 ## Installation
 
+**Requirements:** Google Antigravity CLI (`agy`) and Node.js available on your `PATH`.
+
 1. Clone this repository to a local folder.
-2. Register the folder in `~/.gemini/config/plugins.json` (or place the plugin inside `~/.gemini/config/plugins/`).
-3. Ensure the Antigravity CLI (`agy`) and Node.js are available on your `PATH`.
-
-## Tests
-
-```bash
-node tests/run-tests.mjs
-```
+2. Place the folder in `~/.gemini/config/plugins/`, or register its path in `~/.gemini/config/plugins.json`.
+3. The plugin loads automatically and takes effect on your next turn. You can enable or disable it anytime under **Customizations** in Antigravity.
