@@ -90,11 +90,8 @@ function main() {
       JSON.stringify({
         injectSteps: [
           {
-            systemMessage: {
-              systemMessage: '',
-              metadata: {
-                user_markdown: markdown,
-              },
+            errorMessage: {
+              userMessage: markdown,
             },
           },
         ],
