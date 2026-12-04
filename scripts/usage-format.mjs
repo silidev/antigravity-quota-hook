@@ -143,6 +143,35 @@ function formatWeeklyPart(prevBucket, currBucket) {
 }
 
 /**
+ * Berechnet den Hinweis " Resets in X days." aus resetTime und measuredAt.
+ * Gibt bei fehlendem, ungültigem oder bereits vergangenem resetTime "" zurück.
+ */
+export function formatResetInDays(resetTimeIso, measuredAtIso) {
+  if (typeof resetTimeIso !== 'string' || !resetTimeIso.trim()) {
+    return '';
+  }
+  const resetDate = new Date(resetTimeIso);
+  const measuredDate = measuredAtIso ? new Date(measuredAtIso) : new Date();
+  if (Number.isNaN(resetDate.getTime()) || Number.isNaN(measuredDate.getTime())) {
+    return '';
+  }
+
+  const diffMs = resetDate.getTime() - measuredDate.getTime();
+  if (diffMs <= 0) {
+    return '';
+  }
+
+  const days = Math.round(diffMs / 86_400_000);
+  if (days === 0) {
+    return ' Resets in <1 day.';
+  }
+  if (days === 1) {
+    return ' Resets in 1 day.';
+  }
+  return ` Resets in ${days} days.`;
+}
+
+/**
  * Erzeugt die einzeilige deutsche Anzeige für den Chat (nur Wochen-Quota).
  */
 export function formatQuotaMarkdown(currSnapshot, prevSnapshot) {
@@ -155,7 +184,11 @@ export function formatQuotaMarkdown(currSnapshot, prevSnapshot) {
   );
 
   const prevTime = formatLocalTimeHHMM(prevSnapshot?.measuredAt ?? '');
-  const suffix = prevTime ? ` [seit ${prevTime}]` : '';
+  const sinceSuffix = prevTime ? ` [seit ${prevTime}]` : '';
+  const resetSuffix = formatResetInDays(
+    currSnapshot?.weekly?.resetTime ?? '',
+    currSnapshot?.measuredAt ?? '',
+  );
 
-  return `${prefix}: ${weeklyPart}${suffix}`;
+  return `${prefix}: ${weeklyPart}${sinceSuffix}${resetSuffix}`;
 }

@@ -3,6 +3,7 @@ import {
   extractGroupSnapshot,
   formatLocalTimeHHMM,
   formatQuotaMarkdown,
+  formatResetInDays,
   parseUsageJson,
   selectQuotaGroup,
 } from '../scripts/usage-format.mjs';
@@ -91,6 +92,25 @@ function testComputeBucketDeltaHandlesInitialNegativeZeroAndPositive() {
   assertEquals(Number(increased.deltaPp.toFixed(1)), 11.1);
 }
 
+function testFormatResetInDays() {
+  assertEquals(
+    formatResetInDays('2026-12-08T18:30:00Z', '2026-12-04T15:00:00Z'),
+    ' Resets in 4 days.',
+  );
+  assertEquals(
+    formatResetInDays('2026-12-05T15:00:00Z', '2026-12-04T15:00:00Z'),
+    ' Resets in 1 day.',
+  );
+  assertEquals(
+    formatResetInDays('2026-12-04T20:00:00Z', '2026-12-04T15:00:00Z'),
+    ' Resets in <1 day.',
+  );
+  assertEquals(
+    formatResetInDays('1970-01-01T00:00:00Z', '2026-12-04T15:00:00Z'),
+    '',
+  );
+}
+
 function testFormatQuotaMarkdownInitialDeltaPositiveAndThirdParty() {
   const prevIso = '2026-12-04T12:40:00Z';
   const expectedTime = formatLocalTimeHHMM(prevIso);
@@ -98,37 +118,37 @@ function testFormatQuotaMarkdownInitialDeltaPositiveAndThirdParty() {
   const currGemini = {
     groupName: 'Gemini Models',
     fiveHour: { remainingFraction: 0.9257, resetTime: 'r5' },
-    weekly: { remainingFraction: 0.8888, resetTime: 'rw-shifted' },
+    weekly: { remainingFraction: 0.8888, resetTime: '2026-12-08T18:30:13Z' },
     measuredAt: '2026-12-04T12:45:00Z',
   };
 
   assertEquals(
     formatQuotaMarkdown(currGemini, null),
-    'Quota: 88,9%',
+    'Quota: 88,9% Resets in 4 days.',
   );
 
   const prevGemini = {
     groupName: 'Gemini Models',
     fiveHour: { remainingFraction: 0.9275, resetTime: 'r5' },
-    weekly: { remainingFraction: 0.9, resetTime: 'rw' },
+    weekly: { remainingFraction: 0.9, resetTime: '2026-12-08T18:30:00Z' },
     measuredAt: prevIso,
   };
 
   assertEquals(
     formatQuotaMarkdown(currGemini, prevGemini),
-    `Quota: 88,9%, -1,1pp [seit ${expectedTime}]`,
+    `Quota: 88,9%, -1,1pp [seit ${expectedTime}] Resets in 4 days.`,
   );
 
   const refilledGemini = {
     groupName: 'Gemini Models',
     fiveHour: { remainingFraction: 1.0, resetTime: 'r5-new' },
-    weekly: { remainingFraction: 1.0, resetTime: 'rw-new' },
+    weekly: { remainingFraction: 1.0, resetTime: '2026-12-11T14:00:00Z' },
     measuredAt: '2026-12-04T14:00:00Z',
   };
 
   assertEquals(
     formatQuotaMarkdown(refilledGemini, prevGemini),
-    `Quota: 100,0%, +10,0pp [seit ${expectedTime}]`,
+    `Quota: 100,0%, +10,0pp [seit ${expectedTime}] Resets in 7 days.`,
   );
 
   const groups = parseUsageJson(SAMPLE_USAGE_JSON);
@@ -138,7 +158,7 @@ function testFormatQuotaMarkdownInitialDeltaPositiveAndThirdParty() {
   );
   assertEquals(
     formatQuotaMarkdown(claudeSnap, null),
-    'Quota (Claude and GPT models): 98,5%',
+    'Quota (Claude and GPT models): 98,5% Resets in 4 days.',
   );
 }
 
@@ -146,6 +166,7 @@ export function runUsageFormatTests() {
   return runTests(import.meta.url, [
     testParseAndSelectQuotaGroup,
     testComputeBucketDeltaHandlesInitialNegativeZeroAndPositive,
+    testFormatResetInDays,
     testFormatQuotaMarkdownInitialDeltaPositiveAndThirdParty,
   ]);
 }
