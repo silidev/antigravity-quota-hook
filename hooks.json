@@ -1,0 +1,11 @@
+{
+  "quota-usage-report": {
+    "PostInvocation": [
+      {
+        "type": "command",
+        "command": "node ./scripts/quota-hook.mjs",
+        "timeout": 15
+      }
+    ]
+  }
+}
