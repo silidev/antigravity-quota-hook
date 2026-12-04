@@ -78,7 +78,8 @@ export function extractGroupSnapshot(group, measuredAtIso) {
 }
 
 /**
- * Berechnet die Veränderung zwischen vorherigem und aktuellem Quota-Bucket.
+ * Berechnet die vorzeichenbehaftete Veränderung (in Prozentpunkten)
+ * zwischen vorherigem und aktuellem Quota-Bucket.
  */
 export function computeBucketDelta(prevBucket, currBucket) {
   if (!currBucket || typeof currBucket.remainingFraction !== 'number') {
@@ -88,29 +89,28 @@ export function computeBucketDelta(prevBucket, currBucket) {
     return { kind: 'initial' };
   }
 
-  const resetTimeChanged =
-    Boolean(prevBucket.resetTime) &&
-    Boolean(currBucket.resetTime) &&
-    prevBucket.resetTime !== currBucket.resetTime;
-  const remainingIncreased =
-    currBucket.remainingFraction > prevBucket.remainingFraction + 1e-6;
-
-  if (resetTimeChanged || remainingIncreased) {
-    return { kind: 'reset' };
-  }
-
-  const usedPercent = Math.max(
-    0,
-    (prevBucket.remainingFraction - currBucket.remainingFraction) * 100,
-  );
-  return { kind: 'delta', usedPercent };
+  const deltaPp =
+    (currBucket.remainingFraction - prevBucket.remainingFraction) * 100;
+  return { kind: 'delta', deltaPp };
 }
 
 /**
- * Formatiert eine Prozentzahl im deutschen Format mit zwei Nachkommastellen.
+ * Formatiert eine Prozentzahl im deutschen Format mit einer Nachkommastelle (z. B. 88,9%).
  */
 export function formatPercentDe(percentNumber) {
-  return `${percentNumber.toFixed(2).replace('.', ',')} %`;
+  return `${percentNumber.toFixed(1).replace('.', ',')}%`;
+}
+
+/**
+ * Formatiert eine Prozentpunkt-Differenz mit einer Nachkommastelle (z. B. -1,1pp, +2,0pp, 0,0pp).
+ */
+export function formatDeltaPpDe(deltaPp) {
+  const rounded = Math.round(deltaPp * 10) / 10;
+  if (rounded === 0) {
+    return '0,0pp';
+  }
+  const formatted = Math.abs(rounded).toFixed(1).replace('.', ',');
+  return rounded > 0 ? `+${formatted}pp` : `-${formatted}pp`;
 }
 
 /**
@@ -129,37 +129,33 @@ export function formatLocalTimeHHMM(isoString) {
   return `${hours}:${minutes}`;
 }
 
-function formatBucketPart(label, prevBucket, currBucket) {
+function formatWeeklyPart(prevBucket, currBucket) {
   const delta = computeBucketDelta(prevBucket, currBucket);
   if (delta.kind === 'missing') {
-    return `${label} k. A.`;
+    return 'k. A.';
   }
 
   const remainingText = formatPercentDe(currBucket.remainingFraction * 100);
   if (delta.kind === 'delta') {
-    return `${label} -${formatPercentDe(delta.usedPercent)} (Rest: ${remainingText})`;
+    return `${remainingText}, ${formatDeltaPpDe(delta.deltaPp)}`;
   }
-  if (delta.kind === 'reset') {
-    return `${label} Reset (Rest: ${remainingText})`;
-  }
-  return `${label} Rest: ${remainingText}`;
+  return remainingText;
 }
 
 /**
- * Erzeugt die einzeilige deutsche Markdown-Anzeige für den Chat.
+ * Erzeugt die einzeilige deutsche Anzeige für den Chat (nur Wochen-Quota).
  */
 export function formatQuotaMarkdown(currSnapshot, prevSnapshot) {
   const isGemini = /gemini/i.test(currSnapshot?.groupName ?? '');
   const prefix = isGemini ? 'Quota' : `Quota (${currSnapshot.groupName})`;
 
-  const weeklyPart = formatBucketPart(
-    'Woche',
+  const weeklyPart = formatWeeklyPart(
     prevSnapshot?.weekly ?? null,
     currSnapshot?.weekly ?? null,
   );
 
   const prevTime = formatLocalTimeHHMM(prevSnapshot?.measuredAt ?? '');
-  const suffix = prevTime ? ` [seit ${prevTime}]` : ' (Startmessung)';
+  const suffix = prevTime ? ` [seit ${prevTime}]` : '';
 
   return `${prefix}: ${weeklyPart}${suffix}`;
 }

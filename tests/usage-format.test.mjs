@@ -64,71 +64,62 @@ function testParseAndSelectQuotaGroup() {
   assertEquals(claude.name, 'Claude and GPT models');
 }
 
-function testComputeBucketDeltaHandlesInitialDeltaZeroAndReset() {
+function testComputeBucketDeltaHandlesInitialNegativeZeroAndPositive() {
   assertEquals(
     computeBucketDelta(null, { remainingFraction: 0.9, resetTime: 't1' }),
     { kind: 'initial' },
   );
 
-  const normal = computeBucketDelta(
-    { remainingFraction: 0.9275, resetTime: 't1' },
-    { remainingFraction: 0.9257, resetTime: 't1' },
+  const consumed = computeBucketDelta(
+    { remainingFraction: 0.9, resetTime: 't1' },
+    { remainingFraction: 0.889, resetTime: 't2' },
   );
-  assertEquals(normal.kind, 'delta');
-  assertEquals(Number(normal.usedPercent.toFixed(2)), 0.18);
+  assertEquals(consumed.kind, 'delta');
+  assertEquals(Number(consumed.deltaPp.toFixed(1)), -1.1);
 
   const zero = computeBucketDelta(
     { remainingFraction: 0.9257, resetTime: 't1' },
     { remainingFraction: 0.9257, resetTime: 't1' },
   );
-  assertEquals(zero, { kind: 'delta', usedPercent: 0 });
+  assertEquals(zero, { kind: 'delta', deltaPp: 0 });
 
-  assertEquals(
-    computeBucketDelta(
-      { remainingFraction: 0.5, resetTime: 't1' },
-      { remainingFraction: 1.0, resetTime: 't2' },
-    ),
-    { kind: 'reset' },
+  const increased = computeBucketDelta(
+    { remainingFraction: 0.889, resetTime: 't1' },
+    { remainingFraction: 1.0, resetTime: 't2' },
   );
-
-  assertEquals(
-    computeBucketDelta(
-      { remainingFraction: 0.5, resetTime: 't1' },
-      { remainingFraction: 0.8, resetTime: 't1' },
-    ),
-    { kind: 'reset' },
-  );
+  assertEquals(increased.kind, 'delta');
+  assertEquals(Number(increased.deltaPp.toFixed(1)), 11.1);
 }
 
-function testFormatQuotaMarkdownInitialDeltaResetAndThirdParty() {
+function testFormatQuotaMarkdownInitialDeltaPositiveAndThirdParty() {
   const prevIso = '2026-12-04T12:40:00Z';
   const expectedTime = formatLocalTimeHHMM(prevIso);
 
   const currGemini = {
     groupName: 'Gemini Models',
     fiveHour: { remainingFraction: 0.9257, resetTime: 'r5' },
-    weekly: { remainingFraction: 0.9211, resetTime: 'rw' },
+    weekly: { remainingFraction: 0.8888, resetTime: 'rw-shifted' },
     measuredAt: '2026-12-04T12:45:00Z',
   };
 
   assertEquals(
     formatQuotaMarkdown(currGemini, null),
-    'Quota: Woche Rest: 92,11 % (Startmessung)',
+    'Quota: 88,9%',
   );
 
   const prevGemini = {
     groupName: 'Gemini Models',
     fiveHour: { remainingFraction: 0.9275, resetTime: 'r5' },
-    weekly: { remainingFraction: 0.9217, resetTime: 'rw' },
+    weekly: { remainingFraction: 0.9, resetTime: 'rw' },
     measuredAt: prevIso,
   };
 
   assertEquals(
     formatQuotaMarkdown(currGemini, prevGemini),
-    `Quota: Woche -0,06 % (Rest: 92,11 %) [seit ${expectedTime}]`,
+    `Quota: 88,9%, -1,1pp [seit ${expectedTime}]`,
   );
 
-  const resetGemini = {
+  const refilledGemini = {
     groupName: 'Gemini Models',
     fiveHour: { remainingFraction: 1.0, resetTime: 'r5-new' },
     weekly: { remainingFraction: 1.0, resetTime: 'rw-new' },
@@ -136,8 +127,8 @@ function testFormatQuotaMarkdownInitialDeltaResetAndThirdParty() {
   };
 
   assertEquals(
-    formatQuotaMarkdown(resetGemini, prevGemini),
-    `Quota: Woche Reset (Rest: 100,00 %) [seit ${expectedTime}]`,
+    formatQuotaMarkdown(refilledGemini, prevGemini),
+    `Quota: 100,0%, +10,0pp [seit ${expectedTime}]`,
   );
 
   const groups = parseUsageJson(SAMPLE_USAGE_JSON);
@@ -147,14 +138,14 @@ function testFormatQuotaMarkdownInitialDeltaResetAndThirdParty() {
   );
   assertEquals(
     formatQuotaMarkdown(claudeSnap, null),
-    'Quota (Claude and GPT models): Woche Rest: 98,50 % (Startmessung)',
+    'Quota (Claude and GPT models): 98,5%',
   );
 }
 
 export function runUsageFormatTests() {
   return runTests(import.meta.url, [
     testParseAndSelectQuotaGroup,
-    testComputeBucketDeltaHandlesInitialDeltaZeroAndReset,
-    testFormatQuotaMarkdownInitialDeltaResetAndThirdParty,
+    testComputeBucketDeltaHandlesInitialNegativeZeroAndPositive,
+    testFormatQuotaMarkdownInitialDeltaPositiveAndThirdParty,
   ]);
 }
