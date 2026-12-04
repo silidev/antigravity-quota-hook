@@ -113,7 +113,7 @@ function testFormatQuotaMarkdownInitialDeltaResetAndThirdParty() {
 
   assertEquals(
     formatQuotaMarkdown(currGemini, null),
-    'Quota: 5h Rest: 92,57 % | Woche Rest: 92,11 % (Startmessung)',
+    'Quota: Woche Rest: 92,11 % (Startmessung)',
   );
 
   const prevGemini = {
@@ -125,19 +125,19 @@ function testFormatQuotaMarkdownInitialDeltaResetAndThirdParty() {
 
   assertEquals(
     formatQuotaMarkdown(currGemini, prevGemini),
-    `Quota: 5h -0,18 % (Rest: 92,57 %) | Woche -0,06 % (Rest: 92,11 %) [seit ${expectedTime}]`,
+    `Quota: Woche -0,06 % (Rest: 92,11 %) [seit ${expectedTime}]`,
   );
 
   const resetGemini = {
     groupName: 'Gemini Models',
     fiveHour: { remainingFraction: 1.0, resetTime: 'r5-new' },
-    weekly: { remainingFraction: 0.9211, resetTime: 'rw' },
+    weekly: { remainingFraction: 1.0, resetTime: 'rw-new' },
     measuredAt: '2026-12-04T14:00:00Z',
   };
 
   assertEquals(
     formatQuotaMarkdown(resetGemini, prevGemini),
-    `Quota: 5h Reset (Rest: 100,00 %) | Woche -0,06 % (Rest: 92,11 %) [seit ${expectedTime}]`,
+    `Quota: Woche Reset (Rest: 100,00 %) [seit ${expectedTime}]`,
   );
 
   const groups = parseUsageJson(SAMPLE_USAGE_JSON);
@@ -147,7 +147,7 @@ function testFormatQuotaMarkdownInitialDeltaResetAndThirdParty() {
   );
   assertEquals(
     formatQuotaMarkdown(claudeSnap, null),
-    'Quota (Claude and GPT models): 5h Rest: 95,00 % | Woche Rest: 98,50 % (Startmessung)',
+    'Quota (Claude and GPT models): Woche Rest: 98,50 % (Startmessung)',
   );
 }
 

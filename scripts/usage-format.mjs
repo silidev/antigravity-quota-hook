@@ -152,11 +152,6 @@ export function formatQuotaMarkdown(currSnapshot, prevSnapshot) {
   const isGemini = /gemini/i.test(currSnapshot?.groupName ?? '');
   const prefix = isGemini ? 'Quota' : `Quota (${currSnapshot.groupName})`;
 
-  const fiveHourPart = formatBucketPart(
-    '5h',
-    prevSnapshot?.fiveHour ?? null,
-    currSnapshot?.fiveHour ?? null,
-  );
   const weeklyPart = formatBucketPart(
     'Woche',
     prevSnapshot?.weekly ?? null,
@@ -166,5 +161,5 @@ export function formatQuotaMarkdown(currSnapshot, prevSnapshot) {
   const prevTime = formatLocalTimeHHMM(prevSnapshot?.measuredAt ?? '');
   const suffix = prevTime ? ` [seit ${prevTime}]` : ' (Startmessung)';
 
-  return `${prefix}: ${fiveHourPart} | ${weeklyPart}${suffix}`;
+  return `${prefix}: ${weeklyPart}${suffix}`;
 }
