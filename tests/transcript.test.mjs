@@ -2,6 +2,7 @@ import {
   detectOrchestratorUsed,
   detectSwarmUsed,
   isSkippedModel,
+  isStartOfUserTurn,
   isWaitingForUserInput,
   parseTranscriptLines,
   resolveActiveModel,
@@ -55,6 +56,37 @@ function testIsWaitingForUserInputFalseOnUserInputOnlyOrEmpty() {
   assertEquals(isWaitingForUserInput([{ type: 'USER_INPUT' }]), false, 'Only USER_INPUT');
 }
 
+function testIsStartOfUserTurn() {
+  assertEquals(isStartOfUserTurn([], { invocationNum: 0 }), true, 'Empty transcript at invocation 0');
+  assertEquals(isStartOfUserTurn([], { invocationNum: 2 }), false, 'Empty transcript at invocation 2');
+  assertEquals(
+    isStartOfUserTurn([
+      { type: 'USER_INPUT', content: 'first' },
+      { type: 'PLANNER_RESPONSE', content: 'reply' },
+      { type: 'USER_INPUT', content: 'second' },
+    ]),
+    true,
+    'New USER_INPUT after prior PLANNER_RESPONSE',
+  );
+  assertEquals(
+    isStartOfUserTurn([
+      { type: 'USER_INPUT', content: 'first' },
+      { type: 'PLANNER_RESPONSE', tool_calls: [{ name: 'read_file' }] },
+      { type: 'GENERIC', content: 'data' },
+    ]),
+    false,
+    'Mid-turn tool loop',
+  );
+  assertEquals(
+    isStartOfUserTurn([
+      { type: 'USER_INPUT', content: 'first' },
+      { type: 'PLANNER_RESPONSE', content: 'reply' },
+    ]),
+    false,
+    'Already responded without new USER_INPUT',
+  );
+}
+
 function testResolveActiveModelPrefersPlannerStepModel() {
   const model = resolveActiveModel(
     { modelName: 'auto' },
@@ -66,13 +98,17 @@ function testResolveActiveModelPrefersPlannerStepModel() {
   assertEquals(fallback, 'gemini-4-hydrogen-low');
 }
 
-function testIsSkippedModelMatchesAllHydrogenTiersOnly() {
+function testIsSkippedModelMatchesHydrogenLowAndMediumOnly() {
   assertEquals(isSkippedModel('gemini-4-hydrogen-low'), true);
   assertEquals(isSkippedModel('gemini-4-hydrogen-medium'), true);
-  assertEquals(isSkippedModel('gemini-4-hydrogen-high'), true);
-  assertEquals(isSkippedModel('gemini-4-hydrogen-xhigh'), true);
   assertEquals(isSkippedModel('Gemini 4 Hydrogen (Low)'), true);
+  assertEquals(isSkippedModel('Gemini 4 Hydrogen (Medium)'), true);
 
+  assertEquals(isSkippedModel('gemini-4-hydrogen-high'), false);
+  assertEquals(isSkippedModel('gemini-4-hydrogen-xhigh'), false);
+  assertEquals(isSkippedModel('Gemini 4 Hydrogen (High)'), false);
+  assertEquals(isSkippedModel('Gemini 4 Hydrogen (XHigh)'), false);
+  assertEquals(isSkippedModel('gemini-4-neon-low'), false);
   assertEquals(isSkippedModel('gemini-4-neon-high'), false);
   assertEquals(isSkippedModel('gemini-4-carbon-medium'), false);
   assertEquals(isSkippedModel('claude-opus-5-5-high'), false);
@@ -133,8 +169,9 @@ export function runTranscriptTests() {
     testIsWaitingForUserInputFalseWhenPlannerHasToolCallsAndTrailingGeneric,
     testIsWaitingForUserInputFalseWhenPlannerHasToolCallsWithoutTrailingSteps,
     testIsWaitingForUserInputFalseOnUserInputOnlyOrEmpty,
+    testIsStartOfUserTurn,
     testResolveActiveModelPrefersPlannerStepModel,
-    testIsSkippedModelMatchesAllHydrogenTiersOnly,
+    testIsSkippedModelMatchesHydrogenLowAndMediumOnly,
     testDetectOrchestratorUsed,
     testDetectSwarmUsed,
   ]);

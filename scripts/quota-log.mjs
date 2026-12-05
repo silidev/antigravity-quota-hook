@@ -2,7 +2,7 @@ import { appendFileSync, existsSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 
 export const CSV_HEADER =
-  'timestamp,conversation_name,conversation_id,group,model,orchestrator,swarm,weekly_remaining_pct,delta_pp,elapsed_min,reset_time';
+  'timestamp,event,conversation_name,conversation_id,group,model,orchestrator,swarm,weekly_remaining_pct,delta_pp,elapsed_min,reset_time';
 
 const RESET_TIME_JUMP_MS = 12 * 60 * 60 * 1000;
 const REMAINING_JUMP_THRESHOLD = 0.01;
@@ -92,6 +92,7 @@ export function resolveActiveLogPath(logsDir, currentLogFile, didReset, measured
 export function formatLogCsvRow(entry) {
   const fields = [
     entry.timestamp ?? '',
+    entry.event ?? '',
     entry.conversationName ?? '',
     entry.conversationId ?? '',
     entry.groupName ?? '',

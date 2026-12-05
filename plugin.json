@@ -1,6 +1,6 @@
 {
   "name": "antigravity-quota-hook",
   "displayName": "Antigravity Quota Hook",
-  "description": "Displays remaining weekly quota, percentage-point delta since the last measurement, elapsed duration, and reset countdown at the end of each agent turn (skipping Gemini 4 Hydrogen models).",
+  "description": "Measures and logs weekly quota at the start and end of each agent turn, displaying remaining quota, percentage-point delta, elapsed duration, and reset countdown inline in chat (skips Gemini 4 Hydrogen Low/Medium).",
   "version": "1.0.0"
 }

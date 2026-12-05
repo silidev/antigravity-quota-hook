@@ -14,6 +14,7 @@ import {
   detectSwarmUsed,
   findLatestPlannerStep,
   isSkippedModel,
+  isStartOfUserTurn,
   isWaitingForUserInput,
   readTranscriptSteps,
   resolveActiveModel,
@@ -65,14 +66,18 @@ async function main() {
     return;
   }
 
+  const isPreInvocation = hookInput?.hookEventName === 'PreInvocation';
   const steps = readTranscriptSteps(hookInput?.transcriptPath);
-  if (!isWaitingForUserInput(steps)) {
+  const shouldRun = isPreInvocation
+    ? isStartOfUserTurn(steps, hookInput)
+    : isWaitingForUserInput(steps);
+  if (!shouldRun) {
     writeEmptyAndReturn();
     return;
   }
 
-  const { plannerStep } = findLatestPlannerStep(steps);
-  const modelName = resolveActiveModel(hookInput, plannerStep);
+  const latest = isPreInvocation ? { plannerStep: null } : findLatestPlannerStep(steps);
+  const modelName = resolveActiveModel(hookInput, latest.plannerStep);
   if (isSkippedModel(modelName)) {
     writeEmptyAndReturn();
     return;
@@ -121,6 +126,7 @@ async function main() {
 
     appendQuotaLogRow(logFilePath, {
       timestamp: currSnapshot.measuredAt,
+      event: isPreInvocation ? 'turn_start' : 'turn_end',
       conversationName,
       conversationId,
       groupName: currSnapshot.groupName,
@@ -139,10 +145,17 @@ async function main() {
       resetTime: currSnapshot.weekly?.resetTime ?? '',
     });
 
-    const markdown = formatQuotaMarkdown(currSnapshot, prevSnapshot);
+    const markdown = isPreInvocation
+      ? ''
+      : formatQuotaMarkdown(currSnapshot, prevSnapshot);
     state.groups[currSnapshot.groupName] = currSnapshot;
     state.logFiles[currSnapshot.groupName] = logFilePath;
     saveQuotaState(stateFilePath, state);
+
+    if (isPreInvocation) {
+      writeEmptyAndReturn();
+      return;
+    }
 
     process.stdout.write(
       JSON.stringify({

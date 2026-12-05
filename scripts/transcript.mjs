@@ -76,6 +76,18 @@ export function isWaitingForUserInput(steps) {
 }
 
 /**
+ * Returns true when the current PreInvocation is the start of a new user turn
+ * (either an empty transcript at invocation 0 or a new USER_INPUT with no PLANNER_RESPONSE yet).
+ */
+export function isStartOfUserTurn(steps, hookInput = {}) {
+  if (!Array.isArray(steps) || steps.length === 0) {
+    return hookInput?.invocationNum === 0 || hookInput?.invocationNum === undefined;
+  }
+  const { plannerStep } = findLatestPlannerStep(steps);
+  return plannerStep === null;
+}
+
+/**
  * Resolves the active model ID from the latest PLANNER_RESPONSE step,
  * falling back to the hook stdin payload.
  */
@@ -90,10 +102,14 @@ export function resolveActiveModel(hookInput, plannerStep) {
 }
 
 /**
- * Returns true if the active model should be skipped (all Gemini 4 Hydrogen tiers).
+ * Returns true if the active model should be skipped (only Gemini 4 Hydrogen Low and Medium).
  */
 export function isSkippedModel(modelName) {
-  return typeof modelName === 'string' && /hydrogen/i.test(modelName);
+  return (
+    typeof modelName === 'string' &&
+    /hydrogen/i.test(modelName) &&
+    /\b(low|medium)\b/i.test(modelName)
+  );
 }
 
 /**

@@ -87,6 +87,7 @@ function testAppendQuotaLogRowWritesHeaderOnce() {
     const logPath = path.join(tmpDir, 'logs', 'quota-log-2026-12-05.csv');
     appendQuotaLogRow(logPath, {
       timestamp: '2026-12-05T11:00:00Z',
+      event: 'turn_start',
       conversationName: 'Quota, Chat',
       conversationId: 'cid-1',
       groupName: 'Gemini Models',
@@ -101,6 +102,7 @@ function testAppendQuotaLogRowWritesHeaderOnce() {
 
     appendQuotaLogRow(logPath, {
       timestamp: '2026-12-05T11:05:00Z',
+      event: 'turn_end',
       conversationName: 'Quota, Chat',
       conversationId: 'cid-1',
       groupName: 'Gemini Models',
@@ -118,11 +120,11 @@ function testAppendQuotaLogRowWritesHeaderOnce() {
     assertEquals(lines[0], CSV_HEADER);
     assertEquals(
       lines[1],
-      '2026-12-05T11:00:00Z,"Quota, Chat",cid-1,Gemini Models,gemini-4-neon-high,true,false,88.9,,,2026-12-08T18:30:13Z',
+      '2026-12-05T11:00:00Z,turn_start,"Quota, Chat",cid-1,Gemini Models,gemini-4-neon-high,true,false,88.9,,,2026-12-08T18:30:13Z',
     );
     assertEquals(
       lines[2],
-      '2026-12-05T11:05:00Z,"Quota, Chat",cid-1,Gemini Models,gemini-4-neon-high,false,true,87.8,-1.1,5.0,2026-12-08T18:30:13Z',
+      '2026-12-05T11:05:00Z,turn_end,"Quota, Chat",cid-1,Gemini Models,gemini-4-neon-high,false,true,87.8,-1.1,5.0,2026-12-08T18:30:13Z',
     );
   } finally {
     rmSync(tmpDir, { recursive: true, force: true });
