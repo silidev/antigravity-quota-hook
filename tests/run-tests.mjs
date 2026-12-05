@@ -1,3 +1,4 @@
+import { runQuotaHookTests } from './quota-hook.test.mjs';
 import { runQuotaLogTests } from './quota-log.test.mjs';
 import { runStateTests } from './state.test.mjs';
 import { runTranscriptTests } from './transcript.test.mjs';
@@ -8,6 +9,7 @@ const suites = [
   runUsageFormatTests(),
   runStateTests(),
   runQuotaLogTests(),
+  await runQuotaHookTests(),
 ];
 
 let totalPassed = 0;

@@ -77,3 +77,30 @@ export function runTests(fileUrl, testFunctions) {
 
   return { fileName, fullPath, passed, failed };
 }
+
+/**
+ * Runs a list of named async test functions and logs failures with test function name,
+ * file name, and full absolute file path.
+ */
+export async function runAsyncTests(fileUrl, testFunctions) {
+  const fullPath = fileURLToPath(fileUrl);
+  const fileName = path.basename(fullPath);
+  let passed = 0;
+  let failed = 0;
+
+  for (const fn of testFunctions) {
+    const testName = fn.name || '<anonymous>';
+    try {
+      await fn();
+      passed += 1;
+    } catch (err) {
+      failed += 1;
+      const details = err instanceof Error ? err.message : String(err);
+      console.error(
+        `[FAIL] Function: ${testName} | File: ${fileName} | Path: ${fullPath}\n  -> ${details}`,
+      );
+    }
+  }
+
+  return { fileName, fullPath, passed, failed };
+}

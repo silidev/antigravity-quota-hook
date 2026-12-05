@@ -30,7 +30,32 @@ import {
 const __filename = fileURLToPath(import.meta.url);
 const PLUGIN_ROOT = path.resolve(path.dirname(__filename), '..');
 
-function logHookError(stateDir, error) {
+export const USAGE_TIMEOUT_MS = 12000;
+export const TIMEOUT_USER_MESSAGE = 'Quota: timed out after 12s (agy usage).';
+
+export function isTimeoutError(error) {
+  if (!error || typeof error !== 'object') {
+    return false;
+  }
+  if (error.code === 'ETIMEDOUT' || error.errno === 'ETIMEDOUT') {
+    return true;
+  }
+  return typeof error.message === 'string' && /\bETIMEDOUT\b/.test(error.message);
+}
+
+export function buildInjectUserMessage(userMessage) {
+  return {
+    injectSteps: [
+      {
+        errorMessage: {
+          userMessage,
+        },
+      },
+    ],
+  };
+}
+
+function logHookError(stateDir, error, stderr = process.stderr) {
   const message = error instanceof Error ? error.stack || error.message : String(error);
   const line = `[${new Date().toISOString()}] ${message}\n`;
   try {
@@ -39,11 +64,15 @@ function logHookError(stateDir, error) {
   } catch {
     // Ignore secondary logging failures
   }
-  process.stderr.write(`antigravity-quota-hook: ${message}\n`);
+  stderr.write(`antigravity-quota-hook: ${message}\n`);
 }
 
-function writeEmptyAndReturn() {
-  process.stdout.write('{}');
+function defaultExecUsage() {
+  return execFileSync('agy', ['usage', '--json'], {
+    encoding: 'utf8',
+    timeout: USAGE_TIMEOUT_MS,
+    windowsHide: true,
+  });
 }
 
 function computeElapsedMin(prevIso, currIso) {
@@ -54,17 +83,15 @@ function computeElapsedMin(prevIso, currIso) {
   return Number.isFinite(diffMs) && diffMs >= 0 ? diffMs / 60_000 : null;
 }
 
-async function main() {
-  let hookInput = {};
-  try {
-    const rawStdin = readFileSync(0, 'utf8').trim();
-    if (rawStdin) {
-      hookInput = JSON.parse(rawStdin);
-    }
-  } catch {
-    writeEmptyAndReturn();
-    return;
-  }
+/**
+ * Executes the quota hook for a parsed stdin payload and returns the JSON response object.
+ */
+export async function executeQuotaHook(hookInput, options = {}) {
+  const env = options.env ?? process.env;
+  const execUsage = options.execUsage ?? defaultExecUsage;
+  const fetchConversation = options.fetchConversation ?? fetchConversationName;
+  const now = options.now ?? (() => new Date().toISOString());
+  const stderr = options.stderr ?? process.stderr;
 
   const isPreInvocation = hookInput?.hookEventName === 'PreInvocation';
   const steps = readTranscriptSteps(hookInput?.transcriptPath);
@@ -72,34 +99,27 @@ async function main() {
     ? isStartOfUserTurn(steps, hookInput)
     : isWaitingForUserInput(steps);
   if (!shouldRun) {
-    writeEmptyAndReturn();
-    return;
+    return {};
   }
 
   const latest = isPreInvocation ? { plannerStep: null } : findLatestPlannerStep(steps);
   const modelName = resolveActiveModel(hookInput, latest.plannerStep);
   if (isSkippedModel(modelName)) {
-    writeEmptyAndReturn();
-    return;
+    return {};
   }
 
-  const stateDir = resolveStateDir(PLUGIN_ROOT, process.env);
+  const stateDir = resolveStateDir(PLUGIN_ROOT, env);
 
   try {
-    const rawUsage = execFileSync('agy', ['usage', '--json'], {
-      encoding: 'utf8',
-      timeout: 12000,
-      windowsHide: true,
-    });
+    const rawUsage = execUsage();
 
     const groups = parseUsageJson(rawUsage);
     const group = selectQuotaGroup(groups, modelName);
     if (!group) {
-      writeEmptyAndReturn();
-      return;
+      return {};
     }
 
-    const currSnapshot = extractGroupSnapshot(group, new Date().toISOString());
+    const currSnapshot = extractGroupSnapshot(group, now());
     const stateFilePath = path.join(stateDir, 'quota-state.json');
     const state = loadQuotaState(stateFilePath);
     const prevSnapshot = state.groups[currSnapshot.groupName] ?? null;
@@ -122,7 +142,7 @@ async function main() {
     );
     const conversationId =
       typeof hookInput?.conversationId === 'string' ? hookInput.conversationId : '';
-    const conversationName = await fetchConversationName(conversationId, process.env);
+    const conversationName = await fetchConversation(conversationId, env);
 
     appendQuotaLogRow(logFilePath, {
       timestamp: currSnapshot.measuredAt,
@@ -153,25 +173,46 @@ async function main() {
     saveQuotaState(stateFilePath, state);
 
     if (isPreInvocation) {
-      writeEmptyAndReturn();
-      return;
+      return {};
     }
 
-    process.stdout.write(
-      JSON.stringify({
-        injectSteps: [
-          {
-            errorMessage: {
-              userMessage: markdown,
-            },
-          },
-        ],
-      }),
-    );
+    return buildInjectUserMessage(markdown);
   } catch (err) {
-    logHookError(stateDir, err);
-    writeEmptyAndReturn();
+    logHookError(stateDir, err, stderr);
+    if (!isPreInvocation && isTimeoutError(err)) {
+      return buildInjectUserMessage(TIMEOUT_USER_MESSAGE);
+    }
+    return {};
   }
 }
 
-await main();
+async function main() {
+  let hookInput = {};
+  try {
+    const rawStdin = readFileSync(0, 'utf8').trim();
+    if (rawStdin) {
+      hookInput = JSON.parse(rawStdin);
+    }
+  } catch {
+    process.stdout.write('{}');
+    return;
+  }
+
+  const output = await executeQuotaHook(hookInput);
+  process.stdout.write(JSON.stringify(output));
+}
+
+function isExecutedDirectly() {
+  if (!process.argv[1]) {
+    return false;
+  }
+  const entryPath = path.resolve(process.argv[1]);
+  const modulePath = path.resolve(__filename);
+  return process.platform === 'win32'
+    ? entryPath.toLowerCase() === modulePath.toLowerCase()
+    : entryPath === modulePath;
+}
+
+if (isExecutedDirectly()) {
+  await main();
+}

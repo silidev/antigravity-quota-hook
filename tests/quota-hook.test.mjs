@@ -1,0 +1,260 @@
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {
+  TIMEOUT_USER_MESSAGE,
+  USAGE_TIMEOUT_MS,
+  buildInjectUserMessage,
+  executeQuotaHook,
+  isTimeoutError,
+} from '../scripts/quota-hook.mjs';
+import { assertEquals, runAsyncTests } from './test-helpers.mjs';
+
+function createTimeoutError() {
+  const err = new Error('spawnSync agy ETIMEDOUT');
+  err.code = 'ETIMEDOUT';
+  err.errno = -4039;
+  err.signal = 'SIGTERM';
+  return err;
+}
+
+function createTurnEndTranscript(tmpDir, model = 'gemini-4-neon-high') {
+  const transcriptPath = path.join(tmpDir, 'transcript.jsonl');
+  const lines = [
+    JSON.stringify({ type: 'USER_INPUT', content: 'Check status' }),
+    JSON.stringify({ type: 'PLANNER_RESPONSE', model, tool_calls: [] }),
+  ];
+  writeFileSync(transcriptPath, `${lines.join('\n')}\n`, 'utf8');
+  return transcriptPath;
+}
+
+function createTurnStartTranscript(tmpDir) {
+  const transcriptPath = path.join(tmpDir, 'transcript.jsonl');
+  const lines = [
+    JSON.stringify({ type: 'USER_INPUT', content: 'Check status' }),
+  ];
+  writeFileSync(transcriptPath, `${lines.join('\n')}\n`, 'utf8');
+  return transcriptPath;
+}
+
+function createMemoryStderr() {
+  let text = '';
+  return {
+    stream: {
+      write(chunk) {
+        text += String(chunk);
+      },
+    },
+    read() {
+      return text;
+    },
+  };
+}
+
+function testTimeoutConfigAndIsTimeoutError() {
+  assertEquals(USAGE_TIMEOUT_MS, 12000, 'Timeout stays at 12000ms');
+  assertEquals(isTimeoutError(createTimeoutError()), true, 'Detects code ETIMEDOUT');
+  assertEquals(
+    isTimeoutError({ errno: 'ETIMEDOUT' }),
+    true,
+    'Detects errno ETIMEDOUT',
+  );
+  assertEquals(
+    isTimeoutError(new Error('spawnSync agy ETIMEDOUT')),
+    true,
+    'Detects ETIMEDOUT in message',
+  );
+  assertEquals(
+    isTimeoutError(Object.assign(new Error('spawnSync agy ENOENT'), { code: 'ENOENT' })),
+    false,
+    'Ignores non-timeout error ENOENT',
+  );
+  assertEquals(isTimeoutError(null), false, 'Ignores null');
+}
+
+async function testPostInvocationTimeoutShowsBannerAndLogsError() {
+  const tmpDir = mkdtempSync(path.join(os.tmpdir(), 'quota-hook-post-timeout-'));
+  try {
+    const stateDir = path.join(tmpDir, 'state');
+    const transcriptPath = createTurnEndTranscript(tmpDir);
+    const stderr = createMemoryStderr();
+
+    const result = await executeQuotaHook(
+      {
+        hookEventName: 'PostInvocation',
+        transcriptPath,
+        conversationId: 'cid-timeout',
+        modelName: 'gemini-4-neon-high',
+      },
+      {
+        env: { PLUGIN_DATA: stateDir },
+        execUsage: () => {
+          throw createTimeoutError();
+        },
+        stderr: stderr.stream,
+      },
+    );
+
+    assertEquals(
+      result,
+      buildInjectUserMessage(TIMEOUT_USER_MESSAGE),
+      'PostInvocation timeout returns visible injectSteps banner',
+    );
+
+    const logPath = path.join(stateDir, 'last-error.log');
+    assertEquals(existsSync(logPath), true, 'last-error.log is written');
+    const logContent = readFileSync(logPath, 'utf8');
+    assertEquals(
+      logContent.includes('ETIMEDOUT'),
+      true,
+      'last-error.log records ETIMEDOUT',
+    );
+    assertEquals(
+      stderr.read().includes('ETIMEDOUT'),
+      true,
+      'stderr records ETIMEDOUT',
+    );
+  } finally {
+    rmSync(tmpDir, { recursive: true, force: true });
+  }
+}
+
+async function testPreInvocationTimeoutStaysSilentAndLogsError() {
+  const tmpDir = mkdtempSync(path.join(os.tmpdir(), 'quota-hook-pre-timeout-'));
+  try {
+    const stateDir = path.join(tmpDir, 'state');
+    const transcriptPath = createTurnStartTranscript(tmpDir);
+    const stderr = createMemoryStderr();
+
+    const result = await executeQuotaHook(
+      {
+        hookEventName: 'PreInvocation',
+        transcriptPath,
+        conversationId: 'cid-pre-timeout',
+        modelName: 'gemini-4-neon-high',
+      },
+      {
+        env: { PLUGIN_DATA: stateDir },
+        execUsage: () => {
+          throw createTimeoutError();
+        },
+        stderr: stderr.stream,
+      },
+    );
+
+    assertEquals(result, {}, 'PreInvocation timeout stays silent');
+
+    const logPath = path.join(stateDir, 'last-error.log');
+    assertEquals(existsSync(logPath), true, 'last-error.log is written on PreInvocation timeout');
+    assertEquals(
+      readFileSync(logPath, 'utf8').includes('ETIMEDOUT'),
+      true,
+      'last-error.log records ETIMEDOUT on PreInvocation',
+    );
+  } finally {
+    rmSync(tmpDir, { recursive: true, force: true });
+  }
+}
+
+async function testPostInvocationNonTimeoutErrorStaysSilentAndLogsError() {
+  const tmpDir = mkdtempSync(path.join(os.tmpdir(), 'quota-hook-non-timeout-'));
+  try {
+    const stateDir = path.join(tmpDir, 'state');
+    const transcriptPath = createTurnEndTranscript(tmpDir);
+    const stderr = createMemoryStderr();
+
+    const result = await executeQuotaHook(
+      {
+        hookEventName: 'PostInvocation',
+        transcriptPath,
+        conversationId: 'cid-enoent',
+        modelName: 'gemini-4-neon-high',
+      },
+      {
+        env: { PLUGIN_DATA: stateDir },
+        execUsage: () => {
+          const err = new Error('spawnSync agy ENOENT');
+          err.code = 'ENOENT';
+          throw err;
+        },
+        stderr: stderr.stream,
+      },
+    );
+
+    assertEquals(result, {}, 'Non-timeout errors remain silent');
+
+    const logPath = path.join(stateDir, 'last-error.log');
+    assertEquals(existsSync(logPath), true, 'last-error.log is written on ENOENT');
+    assertEquals(
+      readFileSync(logPath, 'utf8').includes('ENOENT'),
+      true,
+      'last-error.log records ENOENT',
+    );
+  } finally {
+    rmSync(tmpDir, { recursive: true, force: true });
+  }
+}
+
+async function testPostInvocationSuccessReturnsQuotaBanner() {
+  const tmpDir = mkdtempSync(path.join(os.tmpdir(), 'quota-hook-success-'));
+  try {
+    const stateDir = path.join(tmpDir, 'state');
+    const transcriptPath = createTurnEndTranscript(tmpDir);
+    const stderr = createMemoryStderr();
+    const rawUsage = JSON.stringify({
+      status: 'SUCCESS',
+      command: {
+        name: 'usage',
+        data: {
+          groups: [
+            {
+              name: 'Gemini Models',
+              buckets: [
+                {
+                  id: 'gemini-weekly',
+                  window: 'weekly',
+                  remaining_fraction: 0.9,
+                  reset_time: '2026-12-09T12:00:00Z',
+                },
+              ],
+            },
+          ],
+        },
+      },
+    });
+
+    const result = await executeQuotaHook(
+      {
+        hookEventName: 'PostInvocation',
+        transcriptPath,
+        conversationId: 'cid-ok',
+        modelName: 'gemini-4-neon-high',
+      },
+      {
+        env: { PLUGIN_DATA: stateDir },
+        execUsage: () => rawUsage,
+        fetchConversation: async () => 'Sample Chat',
+        now: () => '2026-12-05T12:00:00Z',
+        stderr: stderr.stream,
+      },
+    );
+
+    assertEquals(
+      result,
+      buildInjectUserMessage('Quota: 90.0% Resets in 4 days.'),
+      'Successful PostInvocation outputs formatted quota banner',
+    );
+  } finally {
+    rmSync(tmpDir, { recursive: true, force: true });
+  }
+}
+
+export function runQuotaHookTests() {
+  return runAsyncTests(import.meta.url, [
+    testTimeoutConfigAndIsTimeoutError,
+    testPostInvocationTimeoutShowsBannerAndLogsError,
+    testPreInvocationTimeoutStaysSilentAndLogsError,
+    testPostInvocationNonTimeoutErrorStaysSilentAndLogsError,
+    testPostInvocationSuccessReturnsQuotaBanner,
+  ]);
+}
