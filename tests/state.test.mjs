@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { loadQuotaState, resolveStateDir, saveQuotaState } from '../scripts/state.mjs';
@@ -15,14 +15,14 @@ function testResolveStateDirUsesPluginDataOrFallback() {
   );
 }
 
-function testLoadAndSaveQuotaStateRoundtripAndCorruptFallback() {
+function testLoadAndSaveQuotaStateRoundtripAndBackwardCompatibility() {
   const tmpDir = mkdtempSync(path.join(os.tmpdir(), 'quota-hook-state-'));
   try {
     const stateFile = path.join(tmpDir, 'nested', 'quota-state.json');
 
-    assertEquals(loadQuotaState(stateFile), { groups: {} }, 'Missing file');
+    assertEquals(loadQuotaState(stateFile), { groups: {}, logFiles: {} }, 'Missing file');
 
-    const sampleState = {
+    const legacyState = {
       groups: {
         'Gemini Models': {
           groupName: 'Gemini Models',
@@ -32,12 +32,24 @@ function testLoadAndSaveQuotaStateRoundtripAndCorruptFallback() {
         },
       },
     };
+    saveQuotaState(stateFile, legacyState);
+    assertEquals(
+      loadQuotaState(stateFile),
+      { groups: legacyState.groups, logFiles: {} },
+      'Legacy state without logFiles',
+    );
 
-    saveQuotaState(stateFile, sampleState);
-    assertEquals(loadQuotaState(stateFile), sampleState, 'Save and load roundtrip');
+    const fullState = {
+      ...legacyState,
+      logFiles: {
+        'Gemini Models': path.join(tmpDir, 'logs', 'quota-log-2026-12-04.csv'),
+      },
+    };
+    saveQuotaState(stateFile, fullState);
+    assertEquals(loadQuotaState(stateFile), fullState, 'Full state roundtrip');
 
     writeFileSync(stateFile, '{invalid', 'utf8');
-    assertEquals(loadQuotaState(stateFile), { groups: {} }, 'Corrupt JSON fallback');
+    assertEquals(loadQuotaState(stateFile), { groups: {}, logFiles: {} }, 'Corrupt JSON fallback');
   } finally {
     rmSync(tmpDir, { recursive: true, force: true });
   }
@@ -46,6 +58,6 @@ function testLoadAndSaveQuotaStateRoundtripAndCorruptFallback() {
 export function runStateTests() {
   return runTests(import.meta.url, [
     testResolveStateDirUsesPluginDataOrFallback,
-    testLoadAndSaveQuotaStateRoundtripAndCorruptFallback,
+    testLoadAndSaveQuotaStateRoundtripAndBackwardCompatibility,
   ]);
 }

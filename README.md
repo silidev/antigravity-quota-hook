@@ -29,6 +29,13 @@ Each part means:
 - Automatically skipped for all **Gemini 4 Hydrogen** models (`Low`, `Medium`, `High`, `XHigh`) so quick replies remain instant.
 - Adds roughly 3 seconds right before your next input prompt appears.
 
+## Where Data & Logs Are Stored
+
+- **Latest measurement:** Stored in `.state/quota-state.json` inside the plugin folder (or inside Antigravity's plugin data directory if `PLUGIN_DATA` is set).
+- **Measurement log:** Each check appends a row to `.state/logs/quota-log-YYYY-MM-DD.csv` with the following columns:
+  - `timestamp`, `conversation_name`, `conversation_id`, `group`, `model`, `orchestrator` (`true`/`false`), `swarm` (`true`/`false`), `weekly_remaining_pct`, `delta_pp`, `elapsed_min`, `reset_time`.
+- **Automatic rotation:** Whenever your weekly quota resets, a new log file is started automatically so individual log files stay small.
+
 ## Installation
 
 **Requirements:** Google Antigravity CLI (`agy`) and Node.js available on your `PATH`.

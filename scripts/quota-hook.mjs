@@ -2,8 +2,16 @@ import { execFileSync } from 'node:child_process';
 import { appendFileSync, mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+  appendQuotaLogRow,
+  fetchConversationName,
+  isWeeklyQuotaReset,
+  resolveActiveLogPath,
+} from './quota-log.mjs';
 import { loadQuotaState, resolveStateDir, saveQuotaState } from './state.mjs';
 import {
+  detectOrchestratorUsed,
+  detectSwarmUsed,
   findLatestPlannerStep,
   isSkippedModel,
   isWaitingForUserInput,
@@ -11,6 +19,7 @@ import {
   resolveActiveModel,
 } from './transcript.mjs';
 import {
+  computeBucketDelta,
   extractGroupSnapshot,
   formatQuotaMarkdown,
   parseUsageJson,
@@ -36,7 +45,15 @@ function writeEmptyAndReturn() {
   process.stdout.write('{}');
 }
 
-function main() {
+function computeElapsedMin(prevIso, currIso) {
+  if (!prevIso || !currIso) {
+    return null;
+  }
+  const diffMs = new Date(currIso).getTime() - new Date(prevIso).getTime();
+  return Number.isFinite(diffMs) && diffMs >= 0 ? diffMs / 60_000 : null;
+}
+
+async function main() {
   let hookInput = {};
   try {
     const rawStdin = readFileSync(0, 'utf8').trim();
@@ -82,8 +99,49 @@ function main() {
     const state = loadQuotaState(stateFilePath);
     const prevSnapshot = state.groups[currSnapshot.groupName] ?? null;
 
+    const didReset = isWeeklyQuotaReset(
+      prevSnapshot?.weekly ?? null,
+      currSnapshot.weekly,
+    );
+    const logsDir = path.join(stateDir, 'logs');
+    const logFilePath = resolveActiveLogPath(
+      logsDir,
+      state.logFiles[currSnapshot.groupName] ?? '',
+      didReset,
+      currSnapshot.measuredAt,
+    );
+
+    const delta = computeBucketDelta(
+      prevSnapshot?.weekly ?? null,
+      currSnapshot.weekly,
+    );
+    const conversationId =
+      typeof hookInput?.conversationId === 'string' ? hookInput.conversationId : '';
+    const conversationName = await fetchConversationName(conversationId, process.env);
+
+    appendQuotaLogRow(logFilePath, {
+      timestamp: currSnapshot.measuredAt,
+      conversationName,
+      conversationId,
+      groupName: currSnapshot.groupName,
+      model: modelName,
+      orchestrator: detectOrchestratorUsed(steps, modelName),
+      swarm: detectSwarmUsed(steps),
+      weeklyRemainingPct:
+        typeof currSnapshot.weekly?.remainingFraction === 'number'
+          ? currSnapshot.weekly.remainingFraction * 100
+          : null,
+      deltaPp: delta.kind === 'delta' ? delta.deltaPp : null,
+      elapsedMin: computeElapsedMin(
+        prevSnapshot?.measuredAt ?? '',
+        currSnapshot.measuredAt,
+      ),
+      resetTime: currSnapshot.weekly?.resetTime ?? '',
+    });
+
     const markdown = formatQuotaMarkdown(currSnapshot, prevSnapshot);
     state.groups[currSnapshot.groupName] = currSnapshot;
+    state.logFiles[currSnapshot.groupName] = logFilePath;
     saveQuotaState(stateFilePath, state);
 
     process.stdout.write(
@@ -103,4 +161,4 @@ function main() {
   }
 }
 
-main();
+await main();

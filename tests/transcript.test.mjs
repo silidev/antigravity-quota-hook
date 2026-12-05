@@ -1,4 +1,6 @@
 import {
+  detectOrchestratorUsed,
+  detectSwarmUsed,
   isSkippedModel,
   isWaitingForUserInput,
   parseTranscriptLines,
@@ -77,6 +79,53 @@ function testIsSkippedModelMatchesAllHydrogenTiersOnly() {
   assertEquals(isSkippedModel(''), false);
 }
 
+function testDetectOrchestratorUsed() {
+  assertEquals(
+    detectOrchestratorUsed([], 'gemini-pro-orchestrator-neon'),
+    true,
+    'Orchestrator model name',
+  );
+  assertEquals(
+    detectOrchestratorUsed([
+      { type: 'PLANNER_RESPONSE', tool_calls: [{ name: 'exit_plan_mode' }] },
+    ], 'gemini-4-neon-medium'),
+    true,
+    'Plan/execute mode tool call',
+  );
+  assertEquals(
+    detectOrchestratorUsed([
+      { type: 'PLANNER_RESPONSE', model: 'gemini-4-neon-medium', tool_calls: [{ name: 'read_file' }] },
+    ], 'gemini-4-neon-medium'),
+    false,
+    'Standard model without planning tools',
+  );
+}
+
+function testDetectSwarmUsed() {
+  assertEquals(
+    detectSwarmUsed([
+      { type: 'USER_INPUT', content: '/swarm build feature' },
+    ]),
+    true,
+    'Slash swarm command in USER_INPUT',
+  );
+  assertEquals(
+    detectSwarmUsed([
+      { type: 'PLANNER_RESPONSE', tool_calls: [{ name: 'swarm' }] },
+    ]),
+    true,
+    'Swarm tool call',
+  );
+  assertEquals(
+    detectSwarmUsed([
+      { type: 'USER_INPUT', content: 'Regular question about swarm docs' },
+      { type: 'PLANNER_RESPONSE', tool_calls: [{ name: 'read_file' }] },
+    ]),
+    false,
+    'Non-swarm conversation',
+  );
+}
+
 export function runTranscriptTests() {
   return runTests(import.meta.url, [
     testParseTranscriptLinesSkipsMalformedAndEmptyLines,
@@ -86,5 +135,7 @@ export function runTranscriptTests() {
     testIsWaitingForUserInputFalseOnUserInputOnlyOrEmpty,
     testResolveActiveModelPrefersPlannerStepModel,
     testIsSkippedModelMatchesAllHydrogenTiersOnly,
+    testDetectOrchestratorUsed,
+    testDetectSwarmUsed,
   ]);
 }

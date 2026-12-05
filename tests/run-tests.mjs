@@ -1,8 +1,14 @@
+import { runQuotaLogTests } from './quota-log.test.mjs';
 import { runStateTests } from './state.test.mjs';
 import { runTranscriptTests } from './transcript.test.mjs';
 import { runUsageFormatTests } from './usage-format.test.mjs';
 
-const suites = [runTranscriptTests(), runUsageFormatTests(), runStateTests()];
+const suites = [
+  runTranscriptTests(),
+  runUsageFormatTests(),
+  runStateTests(),
+  runQuotaLogTests(),
+];
 
 let totalPassed = 0;
 let totalFailed = 0;

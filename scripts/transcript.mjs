@@ -97,6 +97,63 @@ export function isSkippedModel(modelName) {
 }
 
 /**
+ * Returns true if the Orchestrator (or plan/execute mode) was used in this conversation.
+ */
+export function detectOrchestratorUsed(steps, modelName = '') {
+  if (typeof modelName === 'string' && /orchestrator/i.test(modelName)) {
+    return true;
+  }
+  if (!Array.isArray(steps)) {
+    return false;
+  }
+  for (const step of steps) {
+    if (!step || typeof step !== 'object') {
+      continue;
+    }
+    if (typeof step.model === 'string' && /orchestrator/i.test(step.model)) {
+      return true;
+    }
+    if (Array.isArray(step.tool_calls)) {
+      for (const call of step.tool_calls) {
+        if (call?.name === 'exit_plan_mode' || call?.name === 'enter_plan_mode') {
+          return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
+/**
+ * Returns true if Swarm was used in this conversation.
+ */
+export function detectSwarmUsed(steps) {
+  if (!Array.isArray(steps)) {
+    return false;
+  }
+  for (const step of steps) {
+    if (!step || typeof step !== 'object') {
+      continue;
+    }
+    if (
+      step.type === 'USER_INPUT' &&
+      typeof step.content === 'string' &&
+      /(^|\s)\/swarm\b/i.test(step.content)
+    ) {
+      return true;
+    }
+    if (Array.isArray(step.tool_calls)) {
+      for (const call of step.tool_calls) {
+        if (call?.name === 'swarm') {
+          return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
+/**
  * Safely reads a JSONL transcript file and returns parsed step objects.
  */
 export function readTranscriptSteps(transcriptPath) {

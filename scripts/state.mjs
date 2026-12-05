@@ -14,18 +14,21 @@ export function resolveStateDir(pluginRoot, env = process.env) {
 
 /**
  * Safely loads the previously saved quota state from JSON.
+ * Preserves backward compatibility with older state files missing `logFiles`.
  */
 export function loadQuotaState(stateFilePath) {
   try {
     const raw = readFileSync(stateFilePath, 'utf8');
     const parsed = JSON.parse(raw);
     if (parsed && typeof parsed === 'object' && parsed.groups && typeof parsed.groups === 'object') {
-      return { groups: parsed.groups };
+      const logFiles =
+        parsed.logFiles && typeof parsed.logFiles === 'object' ? parsed.logFiles : {};
+      return { groups: parsed.groups, logFiles };
     }
   } catch {
     // Missing or corrupt file falls back to an empty state
   }
-  return { groups: {} };
+  return { groups: {}, logFiles: {} };
 }
 
 /**
