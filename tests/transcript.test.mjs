@@ -1,11 +1,14 @@
 import {
   detectOrchestratorUsed,
   detectSwarmUsed,
+  extractTurnModels,
   isSkippedModel,
   isStartOfUserTurn,
   isWaitingForUserInput,
   parseTranscriptLines,
   resolveActiveModel,
+  selectPrimaryTurnModel,
+  shouldSkipTurnModels,
 } from '../scripts/transcript.mjs';
 import { assertEquals, runTests } from './test-helpers.mjs';
 
@@ -162,6 +165,47 @@ function testDetectSwarmUsed() {
   );
 }
 
+function testExtractTurnModelsAndSkipHelpers() {
+  const steps = [
+    { type: 'USER_INPUT', content: 'old turn' },
+    { type: 'PLANNER_RESPONSE', model: 'claude-opus-5-5-high' },
+    { type: 'USER_INPUT', content: 'current turn' },
+    { type: 'PLANNER_RESPONSE', model: 'gemini-4-neon-medium', tool_calls: [{ name: 'exit_plan_mode' }] },
+    { type: 'PLANNER_RESPONSE', model: 'gemini-4-hydrogen-medium', tool_calls: [{ name: 'read_file' }] },
+    { type: 'PLANNER_RESPONSE', model: 'gemini-4-hydrogen-medium' },
+  ];
+
+  const models = extractTurnModels(steps);
+  assertEquals(
+    models,
+    ['gemini-4-neon-medium', 'gemini-4-hydrogen-medium'],
+    'Extracts deduplicated models from current user turn only',
+  );
+  assertEquals(shouldSkipTurnModels(models), false, 'Mixed turn is not skipped');
+  assertEquals(
+    selectPrimaryTurnModel(models),
+    'gemini-4-neon-medium',
+    'Selects first non-skipped model as primary',
+  );
+
+  assertEquals(
+    extractTurnModels([{ type: 'USER_INPUT', content: 'no planner yet' }], 'gemini-4-hydrogen-low'),
+    ['gemini-4-hydrogen-low'],
+    'Falls back to fallbackModel when no PLANNER_RESPONSE exists',
+  );
+  assertEquals(
+    shouldSkipTurnModels(['gemini-4-hydrogen-low', 'gemini-4-hydrogen-medium']),
+    true,
+    'Pure skip turn returns true',
+  );
+  assertEquals(shouldSkipTurnModels([]), false, 'Empty model list is not skipped');
+  assertEquals(
+    selectPrimaryTurnModel(['gemini-4-hydrogen-medium']),
+    'gemini-4-hydrogen-medium',
+    'Falls back to first model when all are skipped',
+  );
+}
+
 export function runTranscriptTests() {
   return runTests(import.meta.url, [
     testParseTranscriptLinesSkipsMalformedAndEmptyLines,
@@ -172,6 +216,7 @@ export function runTranscriptTests() {
     testIsStartOfUserTurn,
     testResolveActiveModelPrefersPlannerStepModel,
     testIsSkippedModelMatchesHydrogenLowAndMediumOnly,
+    testExtractTurnModelsAndSkipHelpers,
     testDetectOrchestratorUsed,
     testDetectSwarmUsed,
   ]);

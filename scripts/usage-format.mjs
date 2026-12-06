@@ -179,10 +179,85 @@ export function formatResetInDays(resetTimeIso, measuredAtIso) {
   return ` Resets in ${days} days.`;
 }
 
+const EFFORT_LABELS = {
+  xhigh: 'XHigh',
+  high: 'High',
+  medium: 'Medium',
+  low: 'Low',
+};
+
+function capitalizeWord(word) {
+  return word ? word[0].toUpperCase() + word.slice(1).toLowerCase() : '';
+}
+
+function formatEffort(rawEffort) {
+  return EFFORT_LABELS[rawEffort.toLowerCase()] ?? capitalizeWord(rawEffort);
+}
+
+/**
+ * Formats a model ID or display name into a compact short label.
+ */
+export function formatShortModelName(modelId) {
+  if (typeof modelId !== 'string') {
+    return '';
+  }
+  const trimmed = modelId.trim();
+  if (!trimmed) {
+    return '';
+  }
+
+  const geminiIdMatch = trimmed.match(/^gemini-\d+-([a-z0-9]+)-(xhigh|high|medium|low)$/i);
+  if (geminiIdMatch) {
+    return `${capitalizeWord(geminiIdMatch[1])} ${formatEffort(geminiIdMatch[2])}`;
+  }
+
+  const geminiDisplayMatch = trimmed.match(/^Gemini\s+\d+\s+([A-Za-z0-9]+)\s*\((XHigh|High|Medium|Low)\)$/i);
+  if (geminiDisplayMatch) {
+    return `${capitalizeWord(geminiDisplayMatch[1])} ${formatEffort(geminiDisplayMatch[2])}`;
+  }
+
+  const claudeMatch = trimmed.match(/^claude-([a-z0-9]+)-(\d+)-(\d+)-(xhigh|high|medium|low)$/i);
+  if (claudeMatch) {
+    return `Claude ${capitalizeWord(claudeMatch[1])} ${claudeMatch[2]}.${claudeMatch[3]} ${formatEffort(claudeMatch[4])}`;
+  }
+
+  const gptMatch = trimmed.match(/^gpt-(\d+(?:[.-]\d+)*)-(xhigh|high|medium|low)$/i);
+  if (gptMatch) {
+    return `GPT-${gptMatch[1]} ${formatEffort(gptMatch[2])}`;
+  }
+
+  return trimmed;
+}
+
+/**
+ * Formats deduplicated turn models as "Model: X" or "Models: X → Y".
+ */
+export function formatModelsTag(turnModels = []) {
+  if (!Array.isArray(turnModels) || turnModels.length === 0) {
+    return '';
+  }
+
+  const labels = [];
+  const seen = new Set();
+  for (const model of turnModels) {
+    const shortName = formatShortModelName(model);
+    if (shortName && !seen.has(shortName)) {
+      seen.add(shortName);
+      labels.push(shortName);
+    }
+  }
+
+  if (labels.length === 0) {
+    return '';
+  }
+  const prefix = labels.length === 1 ? 'Model' : 'Models';
+  return `${prefix}: ${labels.join(' → ')}`;
+}
+
 /**
  * Builds the single-line chat quota message (weekly quota only).
  */
-export function formatQuotaMarkdown(currSnapshot, prevSnapshot) {
+export function formatQuotaMarkdown(currSnapshot, prevSnapshot, turnModels = []) {
   const isGemini = /gemini/i.test(currSnapshot?.groupName ?? '');
   const prefix = isGemini ? 'Quota' : `Quota (${currSnapshot.groupName})`;
 
@@ -200,6 +275,16 @@ export function formatQuotaMarkdown(currSnapshot, prevSnapshot) {
     currSnapshot?.weekly?.resetTime ?? '',
     currSnapshot?.measuredAt ?? '',
   );
+  const modelsTag = formatModelsTag(turnModels);
+  const modelsSuffix = modelsTag ? ` | ${modelsTag}` : '';
 
-  return `${prefix}: ${weeklyPart}${elapsedSuffix}${resetSuffix}`;
+  return `${prefix}: ${weeklyPart}${elapsedSuffix}${resetSuffix}${modelsSuffix}`;
+}
+
+/**
+ * Builds the single-line chat message for turns that ran only skipped models.
+ */
+export function formatSkippedQuotaMarkdown(turnModels = []) {
+  const modelsTag = formatModelsTag(turnModels);
+  return modelsTag ? `Quota: skipped | ${modelsTag}` : 'Quota: skipped';
 }

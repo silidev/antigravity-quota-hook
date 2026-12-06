@@ -97,8 +97,8 @@ async function testPostInvocationTimeoutShowsBannerAndLogsError() {
 
     assertEquals(
       result,
-      buildInjectUserMessage(TIMEOUT_USER_MESSAGE),
-      'PostInvocation timeout returns visible injectSteps banner',
+      buildInjectUserMessage(`${TIMEOUT_USER_MESSAGE} | Model: Neon High`),
+      'PostInvocation timeout returns visible injectSteps banner with model',
     );
 
     const logPath = path.join(stateDir, 'last-error.log');
@@ -241,8 +241,116 @@ async function testPostInvocationSuccessReturnsQuotaBanner() {
 
     assertEquals(
       result,
-      buildInjectUserMessage('Quota: 90.0% Resets in 4 days.'),
-      'Successful PostInvocation outputs formatted quota banner',
+      buildInjectUserMessage('Quota: 90.0% Resets in 4 days. | Model: Neon High'),
+      'Successful PostInvocation outputs formatted quota banner with model',
+    );
+  } finally {
+    rmSync(tmpDir, { recursive: true, force: true });
+  }
+}
+
+async function testPostInvocationMixedPlanExecuteTurnMeasuresAndListsAllModels() {
+  const tmpDir = mkdtempSync(path.join(os.tmpdir(), 'quota-hook-mixed-'));
+  try {
+    const stateDir = path.join(tmpDir, 'state');
+    const transcriptPath = path.join(tmpDir, 'transcript.jsonl');
+    const lines = [
+      JSON.stringify({ type: 'USER_INPUT', content: 'Plan and run' }),
+      JSON.stringify({
+        type: 'PLANNER_RESPONSE',
+        model: 'gemini-4-neon-medium',
+        tool_calls: [{ name: 'exit_plan_mode' }],
+      }),
+      JSON.stringify({
+        type: 'PLANNER_RESPONSE',
+        model: 'gemini-4-hydrogen-medium',
+        tool_calls: [],
+      }),
+    ];
+    writeFileSync(transcriptPath, `${lines.join('\n')}\n`, 'utf8');
+
+    const rawUsage = JSON.stringify({
+      status: 'SUCCESS',
+      command: {
+        name: 'usage',
+        data: {
+          groups: [
+            {
+              name: 'Gemini Models',
+              buckets: [
+                {
+                  id: 'gemini-weekly',
+                  window: 'weekly',
+                  remaining_fraction: 0.91,
+                  reset_time: '2026-12-09T12:00:00Z',
+                },
+              ],
+            },
+          ],
+        },
+      },
+    });
+
+    let usageCalls = 0;
+    const result = await executeQuotaHook(
+      {
+        hookEventName: 'PostInvocation',
+        transcriptPath,
+        conversationId: 'cid-mixed',
+        modelName: 'gemini-4-hydrogen-medium',
+      },
+      {
+        env: { PLUGIN_DATA: stateDir },
+        execUsage: () => {
+          usageCalls += 1;
+          return rawUsage;
+        },
+        fetchConversation: async () => 'Mixed Turn',
+        now: () => '2026-12-05T12:00:00Z',
+        stderr: createMemoryStderr().stream,
+      },
+    );
+
+    assertEquals(usageCalls, 1, 'Mixed turn executes agy usage');
+    assertEquals(
+      result,
+      buildInjectUserMessage('Quota: 91.0% Resets in 4 days. | Models: Neon Medium → Hydrogen Medium'),
+      'Mixed turn lists all models in order',
+    );
+  } finally {
+    rmSync(tmpDir, { recursive: true, force: true });
+  }
+}
+
+async function testPostInvocationPureSkipTurnShowsModelsWithoutCallingUsage() {
+  const tmpDir = mkdtempSync(path.join(os.tmpdir(), 'quota-hook-skip-'));
+  try {
+    const stateDir = path.join(tmpDir, 'state');
+    const transcriptPath = createTurnEndTranscript(tmpDir, 'gemini-4-hydrogen-medium');
+    let usageCalls = 0;
+
+    const result = await executeQuotaHook(
+      {
+        hookEventName: 'PostInvocation',
+        transcriptPath,
+        conversationId: 'cid-skip',
+        modelName: 'gemini-4-hydrogen-medium',
+      },
+      {
+        env: { PLUGIN_DATA: stateDir },
+        execUsage: () => {
+          usageCalls += 1;
+          return '';
+        },
+        stderr: createMemoryStderr().stream,
+      },
+    );
+
+    assertEquals(usageCalls, 0, 'Pure skip turn does not call agy usage');
+    assertEquals(
+      result,
+      buildInjectUserMessage('Quota: skipped | Model: Hydrogen Medium'),
+      'Pure skip turn still displays skipped model',
     );
   } finally {
     rmSync(tmpDir, { recursive: true, force: true });
@@ -256,5 +364,7 @@ export function runQuotaHookTests() {
     testPreInvocationTimeoutStaysSilentAndLogsError,
     testPostInvocationNonTimeoutErrorStaysSilentAndLogsError,
     testPostInvocationSuccessReturnsQuotaBanner,
+    testPostInvocationMixedPlanExecuteTurnMeasuresAndListsAllModels,
+    testPostInvocationPureSkipTurnShowsModelsWithoutCallingUsage,
   ]);
 }

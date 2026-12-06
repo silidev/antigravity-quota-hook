@@ -12,17 +12,22 @@ import { loadQuotaState, resolveStateDir, saveQuotaState } from './state.mjs';
 import {
   detectOrchestratorUsed,
   detectSwarmUsed,
+  extractTurnModels,
   findLatestPlannerStep,
   isSkippedModel,
   isStartOfUserTurn,
   isWaitingForUserInput,
   readTranscriptSteps,
   resolveActiveModel,
+  selectPrimaryTurnModel,
+  shouldSkipTurnModels,
 } from './transcript.mjs';
 import {
   computeBucketDelta,
   extractGroupSnapshot,
+  formatModelsTag,
   formatQuotaMarkdown,
+  formatSkippedQuotaMarkdown,
   parseUsageJson,
   selectQuotaGroup,
 } from './usage-format.mjs';
@@ -103,10 +108,25 @@ export async function executeQuotaHook(hookInput, options = {}) {
   }
 
   const latest = isPreInvocation ? { plannerStep: null } : findLatestPlannerStep(steps);
-  const modelName = resolveActiveModel(hookInput, latest.plannerStep);
-  if (isSkippedModel(modelName)) {
-    return {};
+  const fallbackModel = resolveActiveModel(hookInput, latest.plannerStep);
+  const turnModels = isPreInvocation ? [] : extractTurnModels(steps, fallbackModel);
+
+  if (isPreInvocation) {
+    if (isSkippedModel(fallbackModel)) {
+      return {};
+    }
+  } else if (shouldSkipTurnModels(turnModels)) {
+    return buildInjectUserMessage(formatSkippedQuotaMarkdown(turnModels));
   }
+
+  const modelName = isPreInvocation
+    ? fallbackModel
+    : selectPrimaryTurnModel(turnModels, fallbackModel);
+  const loggedModel = isPreInvocation
+    ? modelName
+    : turnModels.length > 0
+      ? turnModels.join(' -> ')
+      : modelName;
 
   const stateDir = resolveStateDir(PLUGIN_ROOT, env);
 
@@ -150,7 +170,7 @@ export async function executeQuotaHook(hookInput, options = {}) {
       conversationName,
       conversationId,
       groupName: currSnapshot.groupName,
-      model: modelName,
+      model: loggedModel,
       orchestrator: detectOrchestratorUsed(steps, modelName),
       swarm: detectSwarmUsed(steps),
       weeklyRemainingPct:
@@ -167,7 +187,7 @@ export async function executeQuotaHook(hookInput, options = {}) {
 
     const markdown = isPreInvocation
       ? ''
-      : formatQuotaMarkdown(currSnapshot, prevSnapshot);
+      : formatQuotaMarkdown(currSnapshot, prevSnapshot, turnModels);
     state.groups[currSnapshot.groupName] = currSnapshot;
     state.logFiles[currSnapshot.groupName] = logFilePath;
     saveQuotaState(stateFilePath, state);
@@ -180,7 +200,11 @@ export async function executeQuotaHook(hookInput, options = {}) {
   } catch (err) {
     logHookError(stateDir, err, stderr);
     if (!isPreInvocation && isTimeoutError(err)) {
-      return buildInjectUserMessage(TIMEOUT_USER_MESSAGE);
+      const modelsTag = formatModelsTag(turnModels);
+      const timeoutMsg = modelsTag
+        ? `${TIMEOUT_USER_MESSAGE} | ${modelsTag}`
+        : TIMEOUT_USER_MESSAGE;
+      return buildInjectUserMessage(timeoutMsg);
     }
     return {};
   }

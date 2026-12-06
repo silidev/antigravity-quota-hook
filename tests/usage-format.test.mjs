@@ -2,8 +2,11 @@ import {
   computeBucketDelta,
   extractGroupSnapshot,
   formatElapsedMinutes,
+  formatModelsTag,
   formatQuotaMarkdown,
   formatResetInDays,
+  formatShortModelName,
+  formatSkippedQuotaMarkdown,
   parseUsageJson,
   selectQuotaGroup,
 } from '../scripts/usage-format.mjs';
@@ -176,6 +179,41 @@ function testFormatQuotaMarkdownInitialDeltaPositiveAndThirdParty() {
   );
 }
 
+function testFormatShortModelNameAndModelsTag() {
+  assertEquals(formatShortModelName('gemini-4-neon-medium'), 'Neon Medium');
+  assertEquals(formatShortModelName('gemini-4-hydrogen-xhigh'), 'Hydrogen XHigh');
+  assertEquals(formatShortModelName('Gemini 4 Hydrogen (Low)'), 'Hydrogen Low');
+  assertEquals(formatShortModelName('claude-opus-5-5-high'), 'Claude Opus 5.5 High');
+  assertEquals(formatShortModelName('gpt-5-high'), 'GPT-5 High');
+  assertEquals(formatShortModelName('custom-model'), 'custom-model');
+  assertEquals(formatShortModelName(''), '');
+
+  assertEquals(formatModelsTag([]), '');
+  assertEquals(formatModelsTag(['gemini-4-neon-high']), 'Model: Neon High');
+  assertEquals(
+    formatModelsTag(['gemini-4-neon-medium', 'gemini-4-hydrogen-medium', 'gemini-4-neon-medium']),
+    'Models: Neon Medium → Hydrogen Medium',
+  );
+  assertEquals(
+    formatSkippedQuotaMarkdown(['gemini-4-hydrogen-medium']),
+    'Quota: skipped | Model: Hydrogen Medium',
+  );
+  assertEquals(formatSkippedQuotaMarkdown([]), 'Quota: skipped');
+}
+
+function testFormatQuotaMarkdownWithModels() {
+  const currGemini = {
+    groupName: 'Gemini Models',
+    fiveHour: null,
+    weekly: { remainingFraction: 0.9, resetTime: '2026-12-09T12:00:00Z' },
+    measuredAt: '2026-12-05T12:00:00Z',
+  };
+  assertEquals(
+    formatQuotaMarkdown(currGemini, null, ['gemini-4-neon-medium', 'gemini-4-hydrogen-medium']),
+    'Quota: 90.0% Resets in 4 days. | Models: Neon Medium → Hydrogen Medium',
+  );
+}
+
 export function runUsageFormatTests() {
   return runTests(import.meta.url, [
     testParseAndSelectQuotaGroup,
@@ -183,5 +221,7 @@ export function runUsageFormatTests() {
     testFormatResetInDays,
     testFormatElapsedMinutes,
     testFormatQuotaMarkdownInitialDeltaPositiveAndThirdParty,
+    testFormatShortModelNameAndModelsTag,
+    testFormatQuotaMarkdownWithModels,
   ]);
 }

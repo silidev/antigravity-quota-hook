@@ -7,7 +7,19 @@ A lightweight Google Antigravity plugin that measures your weekly quota when you
 After each finished reply, a single line appears below the agent's message:
 
 ```text
-Quota: 88.9%, -1.1pp [5.0 min] Resets in 4 days.
+Quota: 88.9%, -1.1pp [5.0 min] Resets in 4 days. | Model: Neon High
+```
+
+When multiple models run in one turn (e.g. Plan + Execute), all models are shown in order:
+
+```text
+Quota: 88.9%, -1.1pp [5.0 min] Resets in 4 days. | Models: Neon Medium → Hydrogen Medium
+```
+
+For fast turns that run only skipped models (`Gemini 4 Hydrogen Low` / `Medium`), quota polling is skipped and the model is still shown:
+
+```text
+Quota: skipped | Model: Hydrogen Medium
 ```
 
 Each part means:
@@ -20,6 +32,7 @@ Each part means:
   - Omitted on the very first measurement.
 - **`[5.0 min]`** — The time in minutes that has passed since the previous quota measurement—in other words, the time span over which the `-1.1pp` change occurred. Omitted on the very first measurement.
 - **`Resets in 4 days.`** — Approximate number of days until your weekly quota resets (`<1 day` when less than 12 hours remain; omitted when no reset timer is active).
+- **`Model:` / `Models:`** — Compact short name(s) of the model(s) that ran in the turn, deduplicated in execution order.
 
 > **Note on appearance:** Antigravity displays this line with an `Error` label in the chat UI. This is expected—nothing went wrong and your conversation is unaffected.
 
@@ -27,7 +40,7 @@ Each part means:
 
 - **When you send a new message:** Quietly records a baseline measurement (`turn_start`) in the log and updates the last-known quota without cluttering the chat.
 - **When the agent finishes a reply:** Measures again (`turn_end`), appends to the log, and displays the single-line summary right below the reply. Intermediate tool calls are never delayed.
-- **Skipped models:** Automatically skipped only for **Gemini 4 Hydrogen (`Low` and `Medium`)** so quick low-cost replies remain instant. **Gemini 4 Hydrogen (`High` and `XHigh`)** and all other models are measured.
+- **Skipped models:** Quota polling (`agy usage`) is skipped only when the entire turn ran on **Gemini 4 Hydrogen (`Low` and `Medium`)** so quick low-cost replies remain instant (displaying `Quota: skipped | Model: ...`). If any step in the turn used another model (such as Plan+Execute with Neon/Argon or **Gemini 4 Hydrogen `High`/`XHigh`**), quota is measured normally and all turn models are listed.
 - Adds roughly 3 seconds at turn start and again right before your next input prompt appears.
 
 ## Where Data & Logs Are Stored

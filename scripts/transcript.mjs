@@ -113,6 +113,65 @@ export function isSkippedModel(modelName) {
 }
 
 /**
+ * Extracts unique model IDs from PLANNER_RESPONSE steps in the current user turn,
+ * preserving order of first appearance.
+ */
+export function extractTurnModels(steps, fallbackModel = '') {
+  const models = [];
+  const seen = new Set();
+
+  if (Array.isArray(steps) && steps.length > 0) {
+    let startIndex = 0;
+    for (let i = steps.length - 1; i >= 0; i -= 1) {
+      if (steps[i]?.type === 'USER_INPUT') {
+        startIndex = i + 1;
+        break;
+      }
+    }
+
+    for (let i = startIndex; i < steps.length; i += 1) {
+      const step = steps[i];
+      if (step?.type !== 'PLANNER_RESPONSE') {
+        continue;
+      }
+      const model = typeof step.model === 'string' ? step.model.trim() : '';
+      if (model && !seen.has(model)) {
+        seen.add(model);
+        models.push(model);
+      }
+    }
+  }
+
+  if (models.length === 0 && typeof fallbackModel === 'string' && fallbackModel.trim()) {
+    models.push(fallbackModel.trim());
+  }
+
+  return models;
+}
+
+/**
+ * Returns true when every model that ran in the turn is a skipped model.
+ */
+export function shouldSkipTurnModels(turnModels) {
+  return (
+    Array.isArray(turnModels) &&
+    turnModels.length > 0 &&
+    turnModels.every((model) => isSkippedModel(model))
+  );
+}
+
+/**
+ * Selects the primary model for quota-group lookup (preferring non-skipped models).
+ */
+export function selectPrimaryTurnModel(turnModels, fallbackModel = '') {
+  if (Array.isArray(turnModels) && turnModels.length > 0) {
+    const nonSkipped = turnModels.find((model) => !isSkippedModel(model));
+    return nonSkipped ?? turnModels[0];
+  }
+  return typeof fallbackModel === 'string' ? fallbackModel.trim() : '';
+}
+
+/**
  * Returns true if the Orchestrator (or plan/execute mode) was used in this conversation.
  */
 export function detectOrchestratorUsed(steps, modelName = '') {
