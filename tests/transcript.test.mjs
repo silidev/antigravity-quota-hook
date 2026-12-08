@@ -88,6 +88,43 @@ function testIsStartOfUserTurn() {
     false,
     'Already responded without new USER_INPUT',
   );
+  assertEquals(
+    isStartOfUserTurn([
+      { type: 'USER_INPUT', content: 'first' },
+      { type: 'PLANNER_RESPONSE', content: 'reply', tool_calls: [] },
+      { type: 'ERROR_MESSAGE', error: 'Quota: 80%' },
+      { type: 'SYSTEM_MESSAGE', content: '[Notice] server restart wakeup' },
+    ]),
+    true,
+    'Wakeup SYSTEM_MESSAGE after completed turn + ERROR_MESSAGE starts new turn',
+  );
+  assertEquals(
+    isStartOfUserTurn([
+      { type: 'USER_INPUT', content: 'first' },
+      { type: 'PLANNER_RESPONSE', content: 'reply' },
+      { type: 'SYSTEM_MESSAGE', content: '[Notice] wakeup without error banner' },
+    ]),
+    true,
+    'Wakeup SYSTEM_MESSAGE after completed turn without ERROR_MESSAGE starts new turn',
+  );
+  assertEquals(
+    isStartOfUserTurn([
+      { type: 'USER_INPUT', content: 'first' },
+      { type: 'PLANNER_RESPONSE', tool_calls: [{ name: 'exit_plan_mode' }] },
+      { type: 'GENERIC', content: 'Plan mode is off.' },
+      { type: 'SYSTEM_MESSAGE', content: 'Plan mode is off: execute plan' },
+    ]),
+    false,
+    'Mid-turn Plan-mode SYSTEM_MESSAGE after GENERIC does not start a new turn',
+  );
+  assertEquals(
+    isStartOfUserTurn([
+      { type: 'USER_INPUT', content: 'first' },
+      { type: 'SYSTEM_MESSAGE', content: '[plan review due]' },
+    ]),
+    true,
+    'SYSTEM_MESSAGE right after USER_INPUT stays in new turn bounded by USER_INPUT',
+  );
 }
 
 function testResolveActiveModelPrefersPlannerStepModel() {
@@ -203,6 +240,38 @@ function testExtractTurnModelsAndSkipHelpers() {
     selectPrimaryTurnModel(['gemini-4-hydrogen-medium']),
     'gemini-4-hydrogen-medium',
     'Falls back to first model when all are skipped',
+  );
+
+  const wakeupSteps = [
+    { type: 'USER_INPUT', content: 'earlier turn' },
+    { type: 'PLANNER_RESPONSE', model: 'gemini-4-neon-medium', tool_calls: [] },
+    { type: 'ERROR_MESSAGE', error: 'Quota: 81.8%' },
+    { type: 'SYSTEM_MESSAGE', content: '[Notice] server restart' },
+    { type: 'PLANNER_RESPONSE', model: 'gemini-4-hydrogen-medium', tool_calls: [] },
+  ];
+  const wakeupModels = extractTurnModels(wakeupSteps);
+  assertEquals(
+    wakeupModels,
+    ['gemini-4-hydrogen-medium'],
+    'Wakeup SYSTEM_MESSAGE isolates new turn models from prior completed turn',
+  );
+  assertEquals(
+    shouldSkipTurnModels(wakeupModels),
+    true,
+    'Pure Hydrogen Medium wakeup turn is skipped',
+  );
+
+  const mixedPlanExecuteSteps = [
+    { type: 'USER_INPUT', content: 'plan and execute' },
+    { type: 'PLANNER_RESPONSE', model: 'gemini-4-neon-medium', tool_calls: [{ name: 'exit_plan_mode' }] },
+    { type: 'GENERIC', content: 'Plan mode is off.' },
+    { type: 'SYSTEM_MESSAGE', content: 'Plan mode is off: execute' },
+    { type: 'PLANNER_RESPONSE', model: 'gemini-4-hydrogen-medium', tool_calls: [] },
+  ];
+  assertEquals(
+    extractTurnModels(mixedPlanExecuteSteps),
+    ['gemini-4-neon-medium', 'gemini-4-hydrogen-medium'],
+    'Mid-turn Plan mode is off SYSTEM_MESSAGE keeps Plan and Execute models together',
   );
 }
 

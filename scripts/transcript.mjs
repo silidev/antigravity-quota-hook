@@ -28,6 +28,38 @@ export function parseTranscriptLines(rawText) {
 }
 
 /**
+ * Returns true when the step at `index` is a post-turn wakeup SYSTEM_MESSAGE
+ * (preceded by a completed PLANNER_RESPONSE without tool_calls or trailing GENERIC).
+ */
+export function isWakeupSystemMessage(steps, index) {
+  if (!Array.isArray(steps) || steps[index]?.type !== 'SYSTEM_MESSAGE') {
+    return false;
+  }
+
+  for (let j = index - 1; j >= 0; j -= 1) {
+    const prev = steps[j];
+    if (!prev || typeof prev !== 'object') {
+      continue;
+    }
+    if (prev.type === 'USER_INPUT' || prev.type === 'GENERIC') {
+      return false;
+    }
+    if (prev.type === 'PLANNER_RESPONSE') {
+      return !(Array.isArray(prev.tool_calls) && prev.tool_calls.length > 0);
+    }
+  }
+
+  return false;
+}
+
+/**
+ * Returns true when the step at `index` starts a new turn (USER_INPUT or wakeup SYSTEM_MESSAGE).
+ */
+export function isTurnBoundaryStep(steps, index) {
+  return steps[index]?.type === 'USER_INPUT' || isWakeupSystemMessage(steps, index);
+}
+
+/**
  * Walks backwards from the end of the transcript to find the latest
  * PLANNER_RESPONSE in the current user turn and checks for trailing tool results.
  */
@@ -44,7 +76,7 @@ export function findLatestPlannerStep(steps) {
       continue;
     }
 
-    if (step.type === 'USER_INPUT') {
+    if (isTurnBoundaryStep(steps, i)) {
       return { plannerStep: null, hasTrailingToolResults: false };
     }
 
@@ -123,7 +155,7 @@ export function extractTurnModels(steps, fallbackModel = '') {
   if (Array.isArray(steps) && steps.length > 0) {
     let startIndex = 0;
     for (let i = steps.length - 1; i >= 0; i -= 1) {
-      if (steps[i]?.type === 'USER_INPUT') {
+      if (isTurnBoundaryStep(steps, i)) {
         startIndex = i + 1;
         break;
       }

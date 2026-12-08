@@ -357,6 +357,219 @@ async function testPostInvocationPureSkipTurnShowsModelsWithoutCallingUsage() {
   }
 }
 
+async function testWakeupHydrogenTurnIsSkippedWithoutCallingUsage() {
+  const tmpDir = mkdtempSync(path.join(os.tmpdir(), 'quota-hook-wakeup-skip-'));
+  try {
+    const stateDir = path.join(tmpDir, 'state');
+    const transcriptPath = path.join(tmpDir, 'transcript.jsonl');
+    const lines = [
+      JSON.stringify({ type: 'USER_INPUT', content: 'Earlier request' }),
+      JSON.stringify({ type: 'PLANNER_RESPONSE', model: 'gemini-4-neon-medium', tool_calls: [] }),
+      JSON.stringify({ type: 'ERROR_MESSAGE', error: 'Quota: 81.8%' }),
+      JSON.stringify({ type: 'SYSTEM_MESSAGE', content: '[Notice] server restart' }),
+      JSON.stringify({ type: 'PLANNER_RESPONSE', model: 'gemini-4-hydrogen-medium', tool_calls: [] }),
+    ];
+    writeFileSync(transcriptPath, `${lines.join('\n')}\n`, 'utf8');
+    let usageCalls = 0;
+
+    const result = await executeQuotaHook(
+      {
+        hookEventName: 'PostInvocation',
+        transcriptPath,
+        conversationId: 'cid-wakeup-skip',
+        modelName: 'gemini-4-hydrogen-medium',
+      },
+      {
+        env: { PLUGIN_DATA: stateDir },
+        execUsage: () => {
+          usageCalls += 1;
+          return '';
+        },
+        stderr: createMemoryStderr().stream,
+      },
+    );
+
+    assertEquals(usageCalls, 0, 'Wakeup turn with only Hydrogen Medium does not call agy usage');
+    assertEquals(
+      result,
+      buildInjectUserMessage('Quota: skipped | Model: Hydrogen Medium'),
+      'Wakeup turn does not pull Neon Medium from prior turn',
+    );
+  } finally {
+    rmSync(tmpDir, { recursive: true, force: true });
+  }
+}
+
+async function testWakeupNeonTurnMeasuresFromWakeupTurnStart() {
+  const tmpDir = mkdtempSync(path.join(os.tmpdir(), 'quota-hook-wakeup-neon-'));
+  try {
+    const stateDir = path.join(tmpDir, 'state');
+    const transcriptPath = path.join(tmpDir, 'transcript.jsonl');
+    const startLines = [
+      JSON.stringify({ type: 'USER_INPUT', content: 'Earlier request' }),
+      JSON.stringify({ type: 'PLANNER_RESPONSE', model: 'gemini-4-neon-medium', tool_calls: [] }),
+      JSON.stringify({ type: 'ERROR_MESSAGE', error: 'Quota: 81.8%' }),
+      JSON.stringify({ type: 'SYSTEM_MESSAGE', content: '[Notice] server restart' }),
+    ];
+    writeFileSync(transcriptPath, `${startLines.join('\n')}\n`, 'utf8');
+
+    const makeUsage = (fraction) =>
+      JSON.stringify({
+        status: 'SUCCESS',
+        command: {
+          name: 'usage',
+          data: {
+            groups: [
+              {
+                name: 'Gemini Models',
+                buckets: [
+                  {
+                    id: 'gemini-weekly',
+                    window: 'weekly',
+                    remaining_fraction: fraction,
+                    reset_time: '2026-12-13T10:36:51Z',
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      });
+
+    let callIndex = 0;
+    const preResult = await executeQuotaHook(
+      {
+        hookEventName: 'PreInvocation',
+        transcriptPath,
+        conversationId: 'cid-wakeup-neon',
+        modelName: 'gemini-4-neon-medium',
+      },
+      {
+        env: { PLUGIN_DATA: stateDir },
+        execUsage: () => {
+          callIndex += 1;
+          return makeUsage(0.8);
+        },
+        fetchConversation: async () => 'Wakeup Neon',
+        now: () => '2026-12-07T21:39:09Z',
+        stderr: createMemoryStderr().stream,
+      },
+    );
+
+    assertEquals(preResult, {}, 'PreInvocation on wakeup stays silent');
+    assertEquals(callIndex, 1, 'PreInvocation on wakeup measures initial snapshot');
+
+    const endLines = [
+      ...startLines,
+      JSON.stringify({ type: 'PLANNER_RESPONSE', model: 'gemini-4-neon-medium', tool_calls: [] }),
+    ];
+    writeFileSync(transcriptPath, `${endLines.join('\n')}\n`, 'utf8');
+
+    const postResult = await executeQuotaHook(
+      {
+        hookEventName: 'PostInvocation',
+        transcriptPath,
+        conversationId: 'cid-wakeup-neon',
+        modelName: 'gemini-4-neon-medium',
+      },
+      {
+        env: { PLUGIN_DATA: stateDir },
+        execUsage: () => {
+          callIndex += 1;
+          return makeUsage(0.795);
+        },
+        fetchConversation: async () => 'Wakeup Neon',
+        now: () => '2026-12-07T21:39:39Z',
+        stderr: createMemoryStderr().stream,
+      },
+    );
+
+    assertEquals(callIndex, 2, 'PostInvocation measures wakeup end snapshot');
+    assertEquals(
+      postResult,
+      buildInjectUserMessage('Quota: 79.5%, -0.5pp [0.5 min] Resets in 6 days. | Model: Neon Medium'),
+      'PostInvocation computes elapsed and delta against wakeup PreInvocation snapshot',
+    );
+  } finally {
+    rmSync(tmpDir, { recursive: true, force: true });
+  }
+}
+
+async function testMixedPlanExecuteWithSystemMessagePreservesAllModels() {
+  const tmpDir = mkdtempSync(path.join(os.tmpdir(), 'quota-hook-mixed-sys-'));
+  try {
+    const stateDir = path.join(tmpDir, 'state');
+    const transcriptPath = path.join(tmpDir, 'transcript.jsonl');
+    const lines = [
+      JSON.stringify({ type: 'USER_INPUT', content: 'Plan and run' }),
+      JSON.stringify({
+        type: 'PLANNER_RESPONSE',
+        model: 'gemini-4-neon-medium',
+        tool_calls: [{ name: 'exit_plan_mode' }],
+      }),
+      JSON.stringify({ type: 'GENERIC', content: 'Plan mode is off.' }),
+      JSON.stringify({ type: 'SYSTEM_MESSAGE', content: 'Plan mode is off: this turn runs on the execution model.' }),
+      JSON.stringify({
+        type: 'PLANNER_RESPONSE',
+        model: 'gemini-4-hydrogen-medium',
+        tool_calls: [],
+      }),
+    ];
+    writeFileSync(transcriptPath, `${lines.join('\n')}\n`, 'utf8');
+
+    const rawUsage = JSON.stringify({
+      status: 'SUCCESS',
+      command: {
+        name: 'usage',
+        data: {
+          groups: [
+            {
+              name: 'Gemini Models',
+              buckets: [
+                {
+                  id: 'gemini-weekly',
+                  window: 'weekly',
+                  remaining_fraction: 0.91,
+                  reset_time: '2026-12-09T12:00:00Z',
+                },
+              ],
+            },
+          ],
+        },
+      },
+    });
+
+    let usageCalls = 0;
+    const result = await executeQuotaHook(
+      {
+        hookEventName: 'PostInvocation',
+        transcriptPath,
+        conversationId: 'cid-mixed-sys',
+        modelName: 'gemini-4-hydrogen-medium',
+      },
+      {
+        env: { PLUGIN_DATA: stateDir },
+        execUsage: () => {
+          usageCalls += 1;
+          return rawUsage;
+        },
+        fetchConversation: async () => 'Mixed System Turn',
+        now: () => '2026-12-05T12:00:00Z',
+        stderr: createMemoryStderr().stream,
+      },
+    );
+
+    assertEquals(usageCalls, 1, 'Mixed turn with mid-turn SYSTEM_MESSAGE executes agy usage');
+    assertEquals(
+      result,
+      buildInjectUserMessage('Quota: 91.0% Resets in 4 days. | Models: Neon Medium → Hydrogen Medium'),
+      'Mixed turn with mid-turn SYSTEM_MESSAGE preserves Neon Medium → Hydrogen Medium',
+    );
+  } finally {
+    rmSync(tmpDir, { recursive: true, force: true });
+  }
+}
+
 export function runQuotaHookTests() {
   return runAsyncTests(import.meta.url, [
     testTimeoutConfigAndIsTimeoutError,
@@ -366,5 +579,8 @@ export function runQuotaHookTests() {
     testPostInvocationSuccessReturnsQuotaBanner,
     testPostInvocationMixedPlanExecuteTurnMeasuresAndListsAllModels,
     testPostInvocationPureSkipTurnShowsModelsWithoutCallingUsage,
+    testWakeupHydrogenTurnIsSkippedWithoutCallingUsage,
+    testWakeupNeonTurnMeasuresFromWakeupTurnStart,
+    testMixedPlanExecuteWithSystemMessagePreservesAllModels,
   ]);
 }
