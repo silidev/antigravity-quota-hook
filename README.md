@@ -57,3 +57,7 @@ Each part means:
 1. Clone this repository to a local folder.
 2. Place the folder in `~/.gemini/config/plugins/`, or register its path in `~/.gemini/config/plugins.json`.
 3. The plugin loads automatically and takes effect on your next turn. You can enable or disable it anytime under **Customizations** in Antigravity.
+
+## More Antigravity Tools
+
+This project is part of [agyTools](https://github.com/silidev/agyTools) — a collection of tools and plugins for Google Antigravity. Check out the full list there for more utilities.
