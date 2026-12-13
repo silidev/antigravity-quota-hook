@@ -338,6 +338,7 @@ async function testPostInvocationPureSkipTurnShowsModelsWithoutCallingUsage() {
       },
       {
         env: { PLUGIN_DATA: stateDir },
+        skippedModels: ['gemini-4-hydrogen-low'],
         execUsage: () => {
           usageCalls += 1;
           return '';
@@ -381,6 +382,7 @@ async function testWakeupHydrogenTurnIsSkippedWithoutCallingUsage() {
       },
       {
         env: { PLUGIN_DATA: stateDir },
+        skippedModels: ['gemini-4-hydrogen-low'],
         execUsage: () => {
           usageCalls += 1;
           return '';
@@ -444,6 +446,7 @@ async function testHydrogenMediumIsMeasuredOnPreAndPostInvocation() {
       },
       {
         env: { PLUGIN_DATA: stateDir },
+        skippedModels: ['gemini-4-hydrogen-low'],
         execUsage: () => {
           usageCalls += 1;
           return makeUsageJson(0.9);
@@ -475,6 +478,7 @@ async function testHydrogenMediumIsMeasuredOnPreAndPostInvocation() {
       },
       {
         env: { PLUGIN_DATA: stateDir },
+        skippedModels: ['gemini-4-hydrogen-low'],
         execUsage: () => {
           usageCalls += 1;
           return makeUsageJson(0.895);

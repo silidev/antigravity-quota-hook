@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import {
   detectOrchestratorUsed,
   detectSwarmUsed,
@@ -5,6 +8,7 @@ import {
   isSkippedModel,
   isStartOfUserTurn,
   isWaitingForUserInput,
+  loadSkippedModels,
   parseTranscriptLines,
   resolveActiveModel,
   selectPrimaryTurnModel,
@@ -138,21 +142,53 @@ function testResolveActiveModelPrefersPlannerStepModel() {
   assertEquals(fallback, 'gemini-4-hydrogen-low');
 }
 
-function testIsSkippedModelMatchesHydrogenLowOnly() {
-  assertEquals(isSkippedModel('gemini-4-hydrogen-low'), true);
-  assertEquals(isSkippedModel('Gemini 4 Hydrogen (Low)'), true);
+function testIsSkippedModelMatchesConfiguredModels() {
+  const skipped = ['gemini-4-hydrogen-low'];
+  assertEquals(isSkippedModel('gemini-4-hydrogen-low', skipped), true);
+  assertEquals(isSkippedModel('Gemini 4 Hydrogen (Low)', skipped), true);
+  assertEquals(isSkippedModel('Hydrogen Low', ['Hydrogen Low']), true);
 
-  assertEquals(isSkippedModel('gemini-4-hydrogen-medium'), false);
-  assertEquals(isSkippedModel('Gemini 4 Hydrogen (Medium)'), false);
-  assertEquals(isSkippedModel('gemini-4-hydrogen-high'), false);
-  assertEquals(isSkippedModel('gemini-4-hydrogen-xhigh'), false);
-  assertEquals(isSkippedModel('Gemini 4 Hydrogen (High)'), false);
-  assertEquals(isSkippedModel('Gemini 4 Hydrogen (XHigh)'), false);
-  assertEquals(isSkippedModel('gemini-4-neon-low'), false);
-  assertEquals(isSkippedModel('gemini-4-neon-high'), false);
-  assertEquals(isSkippedModel('gemini-4-carbon-medium'), false);
-  assertEquals(isSkippedModel('claude-opus-5-5-high'), false);
-  assertEquals(isSkippedModel(''), false);
+  assertEquals(isSkippedModel('gemini-4-hydrogen-medium', skipped), false);
+  assertEquals(isSkippedModel('Gemini 4 Hydrogen (Medium)', skipped), false);
+  assertEquals(isSkippedModel('gemini-4-hydrogen-high', skipped), false);
+  assertEquals(isSkippedModel('gemini-4-hydrogen-xhigh', skipped), false);
+  assertEquals(isSkippedModel('Gemini 4 Hydrogen (High)', skipped), false);
+  assertEquals(isSkippedModel('Gemini 4 Hydrogen (XHigh)', skipped), false);
+  assertEquals(isSkippedModel('gemini-4-neon-low', skipped), false);
+  assertEquals(isSkippedModel('gemini-4-neon-high', skipped), false);
+  assertEquals(isSkippedModel('gemini-4-carbon-medium', skipped), false);
+  assertEquals(isSkippedModel('claude-opus-5-5-high', skipped), false);
+  assertEquals(isSkippedModel('', skipped), false);
+  assertEquals(isSkippedModel('gemini-4-hydrogen-low', []), false);
+}
+
+function testLoadSkippedModelsReadsConfigSafely() {
+  const tmpDir = mkdtempSync(path.join(os.tmpdir(), 'quota-hook-cfg-'));
+  try {
+    const validPath = path.join(tmpDir, 'config.json');
+    writeFileSync(
+      validPath,
+      JSON.stringify({ skippedModels: [' gemini-4-hydrogen-low ', '', 42, 'Hydrogen Medium'] }),
+      'utf8',
+    );
+    assertEquals(
+      loadSkippedModels(validPath),
+      ['gemini-4-hydrogen-low', 'Hydrogen Medium'],
+      'Loads and trims valid string entries',
+    );
+
+    const invalidPath = path.join(tmpDir, 'broken.json');
+    writeFileSync(invalidPath, '{broken', 'utf8');
+    assertEquals(loadSkippedModels(invalidPath), [], 'Malformed JSON falls back to empty array');
+
+    assertEquals(
+      loadSkippedModels(path.join(tmpDir, 'missing.json')),
+      [],
+      'Missing config falls back to empty array',
+    );
+  } finally {
+    rmSync(tmpDir, { recursive: true, force: true });
+  }
 }
 
 function testDetectOrchestratorUsed() {
@@ -218,9 +254,10 @@ function testExtractTurnModelsAndSkipHelpers() {
     ['gemini-4-neon-medium', 'gemini-4-hydrogen-low'],
     'Extracts deduplicated models from current user turn only',
   );
-  assertEquals(shouldSkipTurnModels(models), false, 'Mixed turn is not skipped');
+  const skipped = ['gemini-4-hydrogen-low'];
+  assertEquals(shouldSkipTurnModels(models, skipped), false, 'Mixed turn is not skipped');
   assertEquals(
-    selectPrimaryTurnModel(models),
+    selectPrimaryTurnModel(models, '', skipped),
     'gemini-4-neon-medium',
     'Selects first non-skipped model as primary',
   );
@@ -231,18 +268,18 @@ function testExtractTurnModelsAndSkipHelpers() {
     'Falls back to fallbackModel when no PLANNER_RESPONSE exists',
   );
   assertEquals(
-    shouldSkipTurnModels(['gemini-4-hydrogen-low']),
+    shouldSkipTurnModels(['gemini-4-hydrogen-low'], skipped),
     true,
     'Pure skip turn returns true',
   );
   assertEquals(
-    shouldSkipTurnModels(['gemini-4-hydrogen-low', 'gemini-4-hydrogen-medium']),
+    shouldSkipTurnModels(['gemini-4-hydrogen-low', 'gemini-4-hydrogen-medium'], skipped),
     false,
     'Turn with Hydrogen Medium is not skipped',
   );
-  assertEquals(shouldSkipTurnModels([]), false, 'Empty model list is not skipped');
+  assertEquals(shouldSkipTurnModels([], skipped), false, 'Empty model list is not skipped');
   assertEquals(
-    selectPrimaryTurnModel(['gemini-4-hydrogen-low']),
+    selectPrimaryTurnModel(['gemini-4-hydrogen-low'], '', skipped),
     'gemini-4-hydrogen-low',
     'Falls back to first model when all are skipped',
   );
@@ -261,7 +298,7 @@ function testExtractTurnModelsAndSkipHelpers() {
     'Wakeup SYSTEM_MESSAGE isolates new turn models from prior completed turn',
   );
   assertEquals(
-    shouldSkipTurnModels(wakeupModels),
+    shouldSkipTurnModels(wakeupModels, skipped),
     true,
     'Pure Hydrogen Low wakeup turn is skipped',
   );
@@ -289,7 +326,8 @@ export function runTranscriptTests() {
     testIsWaitingForUserInputFalseOnUserInputOnlyOrEmpty,
     testIsStartOfUserTurn,
     testResolveActiveModelPrefersPlannerStepModel,
-    testIsSkippedModelMatchesHydrogenLowOnly,
+    testIsSkippedModelMatchesConfiguredModels,
+    testLoadSkippedModelsReadsConfigSafely,
     testExtractTurnModelsAndSkipHelpers,
     testDetectOrchestratorUsed,
     testDetectSwarmUsed,

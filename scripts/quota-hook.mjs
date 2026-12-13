@@ -17,6 +17,7 @@ import {
   isSkippedModel,
   isStartOfUserTurn,
   isWaitingForUserInput,
+  loadSkippedModels,
   readTranscriptSteps,
   resolveActiveModel,
   selectPrimaryTurnModel,
@@ -97,6 +98,7 @@ export async function executeQuotaHook(hookInput, options = {}) {
   const fetchConversation = options.fetchConversation ?? fetchConversationName;
   const now = options.now ?? (() => new Date().toISOString());
   const stderr = options.stderr ?? process.stderr;
+  const skippedModels = options.skippedModels ?? loadSkippedModels(options.configPath);
 
   const isPreInvocation = hookInput?.hookEventName === 'PreInvocation';
   const steps = readTranscriptSteps(hookInput?.transcriptPath);
@@ -112,16 +114,16 @@ export async function executeQuotaHook(hookInput, options = {}) {
   const turnModels = isPreInvocation ? [] : extractTurnModels(steps, fallbackModel);
 
   if (isPreInvocation) {
-    if (isSkippedModel(fallbackModel)) {
+    if (isSkippedModel(fallbackModel, skippedModels)) {
       return {};
     }
-  } else if (shouldSkipTurnModels(turnModels)) {
+  } else if (shouldSkipTurnModels(turnModels, skippedModels)) {
     return buildInjectUserMessage(formatSkippedQuotaMarkdown(turnModels));
   }
 
   const modelName = isPreInvocation
     ? fallbackModel
-    : selectPrimaryTurnModel(turnModels, fallbackModel);
+    : selectPrimaryTurnModel(turnModels, fallbackModel, skippedModels);
   const loggedModel = isPreInvocation
     ? modelName
     : turnModels.length > 0

@@ -1,4 +1,13 @@
 import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { formatShortModelName } from './usage-format.mjs';
+
+const DEFAULT_CONFIG_PATH = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '..',
+  'config.json',
+);
 
 /**
  * Parses a JSONL transcript string into an array of step objects.
@@ -134,14 +143,48 @@ export function resolveActiveModel(hookInput, plannerStep) {
 }
 
 /**
- * Returns true if the active model should be skipped (only Gemini 4 Hydrogen Low).
+ * Loads the configured list of skipped model IDs/names from config.json.
  */
-export function isSkippedModel(modelName) {
-  return (
-    typeof modelName === 'string' &&
-    /hydrogen/i.test(modelName) &&
-    /\blow\b/i.test(modelName)
-  );
+export function loadSkippedModels(configPath = DEFAULT_CONFIG_PATH) {
+  try {
+    const parsed = JSON.parse(readFileSync(configPath, 'utf8'));
+    if (!Array.isArray(parsed?.skippedModels)) {
+      return [];
+    }
+    return parsed.skippedModels
+      .filter((entry) => typeof entry === 'string' && entry.trim())
+      .map((entry) => entry.trim());
+  } catch {
+    return [];
+  }
+}
+
+function normalizeModelKey(modelName) {
+  return modelName
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+/**
+ * Returns true if the active model matches an entry in `skippedModels`.
+ */
+export function isSkippedModel(modelName, skippedModels = loadSkippedModels()) {
+  if (typeof modelName !== 'string' || !modelName.trim() || !Array.isArray(skippedModels)) {
+    return false;
+  }
+  const normalizedModel = normalizeModelKey(modelName);
+  const shortModel = formatShortModelName(modelName).toLowerCase();
+  return skippedModels.some((entry) => {
+    if (typeof entry !== 'string' || !entry.trim()) {
+      return false;
+    }
+    return (
+      normalizedModel === normalizeModelKey(entry) ||
+      (shortModel && shortModel === entry.trim().toLowerCase())
+    );
+  });
 }
 
 /**
@@ -184,20 +227,24 @@ export function extractTurnModels(steps, fallbackModel = '') {
 /**
  * Returns true when every model that ran in the turn is a skipped model.
  */
-export function shouldSkipTurnModels(turnModels) {
+export function shouldSkipTurnModels(turnModels, skippedModels = loadSkippedModels()) {
   return (
     Array.isArray(turnModels) &&
     turnModels.length > 0 &&
-    turnModels.every((model) => isSkippedModel(model))
+    turnModels.every((model) => isSkippedModel(model, skippedModels))
   );
 }
 
 /**
  * Selects the primary model for quota-group lookup (preferring non-skipped models).
  */
-export function selectPrimaryTurnModel(turnModels, fallbackModel = '') {
+export function selectPrimaryTurnModel(
+  turnModels,
+  fallbackModel = '',
+  skippedModels = loadSkippedModels(),
+) {
   if (Array.isArray(turnModels) && turnModels.length > 0) {
-    const nonSkipped = turnModels.find((model) => !isSkippedModel(model));
+    const nonSkipped = turnModels.find((model) => !isSkippedModel(model, skippedModels));
     return nonSkipped ?? turnModels[0];
   }
   return typeof fallbackModel === 'string' ? fallbackModel.trim() : '';
