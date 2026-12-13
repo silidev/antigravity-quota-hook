@@ -134,13 +134,13 @@ export function resolveActiveModel(hookInput, plannerStep) {
 }
 
 /**
- * Returns true if the active model should be skipped (only Gemini 4 Hydrogen Low and Medium).
+ * Returns true if the active model should be skipped (only Gemini 4 Hydrogen Low).
  */
 export function isSkippedModel(modelName) {
   return (
     typeof modelName === 'string' &&
     /hydrogen/i.test(modelName) &&
-    /\b(low|medium)\b/i.test(modelName)
+    /\blow\b/i.test(modelName)
   );
 }
 

@@ -16,10 +16,10 @@ When multiple models run in one turn (e.g. Plan + Execute), all models are shown
 Quota: 88.9%, -1.1pp [5.0 min] Resets in 4 days. | Models: Neon Medium → Hydrogen Medium
 ```
 
-For fast turns that run only skipped models (`Gemini 4 Hydrogen Low` / `Medium`), quota polling is skipped and the model is still shown:
+For fast turns that run only the skipped model (`Gemini 4 Hydrogen Low`), quota polling is skipped and the model is still shown:
 
 ```text
-Quota: skipped | Model: Hydrogen Medium
+Quota: skipped | Model: Hydrogen Low
 ```
 
 Each part means:
@@ -40,7 +40,7 @@ Each part means:
 
 - **When you send a new message:** Quietly records a baseline measurement (`turn_start`) in the log and updates the last-known quota without cluttering the chat.
 - **When the agent finishes a reply:** Measures again (`turn_end`), appends to the log, and displays the single-line summary right below the reply. Intermediate tool calls are never delayed.
-- **Skipped models:** Quota polling (`agy usage`) is skipped only when the entire turn ran on **Gemini 4 Hydrogen (`Low` and `Medium`)** so quick low-cost replies remain instant (displaying `Quota: skipped | Model: ...`). If any step in the turn used another model (such as Plan+Execute with Neon/Argon or **Gemini 4 Hydrogen `High`/`XHigh`**), quota is measured normally and all turn models are listed.
+- **Skipped models:** Quota polling (`agy usage`) is skipped only when the entire turn ran on **Gemini 4 Hydrogen (`Low`)** so quick low-cost replies remain instant (displaying `Quota: skipped | Model: ...`). If any step in the turn used another model (such as Plan+Execute with Neon/Argon or **Gemini 4 Hydrogen `Medium`/`High`/`XHigh`**), quota is measured normally and all turn models are listed.
 - Adds roughly 3 seconds at turn start and again right before your next input prompt appears.
 
 ## Where Data & Logs Are Stored

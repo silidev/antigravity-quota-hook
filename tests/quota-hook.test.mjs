@@ -326,7 +326,7 @@ async function testPostInvocationPureSkipTurnShowsModelsWithoutCallingUsage() {
   const tmpDir = mkdtempSync(path.join(os.tmpdir(), 'quota-hook-skip-'));
   try {
     const stateDir = path.join(tmpDir, 'state');
-    const transcriptPath = createTurnEndTranscript(tmpDir, 'gemini-4-hydrogen-medium');
+    const transcriptPath = createTurnEndTranscript(tmpDir, 'gemini-4-hydrogen-low');
     let usageCalls = 0;
 
     const result = await executeQuotaHook(
@@ -334,7 +334,7 @@ async function testPostInvocationPureSkipTurnShowsModelsWithoutCallingUsage() {
         hookEventName: 'PostInvocation',
         transcriptPath,
         conversationId: 'cid-skip',
-        modelName: 'gemini-4-hydrogen-medium',
+        modelName: 'gemini-4-hydrogen-low',
       },
       {
         env: { PLUGIN_DATA: stateDir },
@@ -349,7 +349,7 @@ async function testPostInvocationPureSkipTurnShowsModelsWithoutCallingUsage() {
     assertEquals(usageCalls, 0, 'Pure skip turn does not call agy usage');
     assertEquals(
       result,
-      buildInjectUserMessage('Quota: skipped | Model: Hydrogen Medium'),
+      buildInjectUserMessage('Quota: skipped | Model: Hydrogen Low'),
       'Pure skip turn still displays skipped model',
     );
   } finally {
@@ -367,7 +367,7 @@ async function testWakeupHydrogenTurnIsSkippedWithoutCallingUsage() {
       JSON.stringify({ type: 'PLANNER_RESPONSE', model: 'gemini-4-neon-medium', tool_calls: [] }),
       JSON.stringify({ type: 'ERROR_MESSAGE', error: 'Quota: 81.8%' }),
       JSON.stringify({ type: 'SYSTEM_MESSAGE', content: '[Notice] server restart' }),
-      JSON.stringify({ type: 'PLANNER_RESPONSE', model: 'gemini-4-hydrogen-medium', tool_calls: [] }),
+      JSON.stringify({ type: 'PLANNER_RESPONSE', model: 'gemini-4-hydrogen-low', tool_calls: [] }),
     ];
     writeFileSync(transcriptPath, `${lines.join('\n')}\n`, 'utf8');
     let usageCalls = 0;
@@ -377,7 +377,7 @@ async function testWakeupHydrogenTurnIsSkippedWithoutCallingUsage() {
         hookEventName: 'PostInvocation',
         transcriptPath,
         conversationId: 'cid-wakeup-skip',
-        modelName: 'gemini-4-hydrogen-medium',
+        modelName: 'gemini-4-hydrogen-low',
       },
       {
         env: { PLUGIN_DATA: stateDir },
@@ -389,11 +389,107 @@ async function testWakeupHydrogenTurnIsSkippedWithoutCallingUsage() {
       },
     );
 
-    assertEquals(usageCalls, 0, 'Wakeup turn with only Hydrogen Medium does not call agy usage');
+    assertEquals(usageCalls, 0, 'Wakeup turn with only Hydrogen Low does not call agy usage');
     assertEquals(
       result,
-      buildInjectUserMessage('Quota: skipped | Model: Hydrogen Medium'),
+      buildInjectUserMessage('Quota: skipped | Model: Hydrogen Low'),
       'Wakeup turn does not pull Neon Medium from prior turn',
+    );
+  } finally {
+    rmSync(tmpDir, { recursive: true, force: true });
+  }
+}
+
+async function testHydrogenMediumIsMeasuredOnPreAndPostInvocation() {
+  const tmpDir = mkdtempSync(path.join(os.tmpdir(), 'quota-hook-hydrogen-med-'));
+  try {
+    const stateDir = path.join(tmpDir, 'state');
+    const transcriptPath = path.join(tmpDir, 'transcript.jsonl');
+    writeFileSync(
+      transcriptPath,
+      `${JSON.stringify({ type: 'USER_INPUT', content: 'Run on Hydrogen Medium' })}\n`,
+      'utf8',
+    );
+
+    const makeUsageJson = (fraction) =>
+      JSON.stringify({
+        status: 'SUCCESS',
+        command: {
+          name: 'usage',
+          data: {
+            groups: [
+              {
+                name: 'Gemini Models',
+                buckets: [
+                  {
+                    id: 'gemini-weekly',
+                    window: 'weekly',
+                    remaining_fraction: fraction,
+                    reset_time: '2026-12-09T12:00:00Z',
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      });
+
+    let usageCalls = 0;
+    const preResult = await executeQuotaHook(
+      {
+        hookEventName: 'PreInvocation',
+        transcriptPath,
+        conversationId: 'cid-hydrogen-med',
+        modelName: 'gemini-4-hydrogen-medium',
+      },
+      {
+        env: { PLUGIN_DATA: stateDir },
+        execUsage: () => {
+          usageCalls += 1;
+          return makeUsageJson(0.9);
+        },
+        fetchConversation: async () => 'Hydrogen Medium Turn',
+        now: () => '2026-12-05T12:00:00Z',
+        stderr: createMemoryStderr().stream,
+      },
+    );
+
+    assertEquals(usageCalls, 1, 'PreInvocation measures Hydrogen Medium');
+    assertEquals(preResult, {}, 'PreInvocation remains silent');
+
+    writeFileSync(
+      transcriptPath,
+      [
+        JSON.stringify({ type: 'USER_INPUT', content: 'Run on Hydrogen Medium' }),
+        JSON.stringify({ type: 'PLANNER_RESPONSE', model: 'gemini-4-hydrogen-medium', tool_calls: [] }),
+      ].join('\n') + '\n',
+      'utf8',
+    );
+
+    const postResult = await executeQuotaHook(
+      {
+        hookEventName: 'PostInvocation',
+        transcriptPath,
+        conversationId: 'cid-hydrogen-med',
+        modelName: 'gemini-4-hydrogen-medium',
+      },
+      {
+        env: { PLUGIN_DATA: stateDir },
+        execUsage: () => {
+          usageCalls += 1;
+          return makeUsageJson(0.895);
+        },
+        fetchConversation: async () => 'Hydrogen Medium Turn',
+        now: () => '2026-12-05T12:01:00Z',
+        stderr: createMemoryStderr().stream,
+      },
+    );
+
+    assertEquals(usageCalls, 2, 'PostInvocation measures Hydrogen Medium');
+    assertEquals(
+      postResult,
+      buildInjectUserMessage('Quota: 89.5%, -0.5pp [1.0 min] Resets in 4 days. | Model: Hydrogen Medium'),
+      'PostInvocation displays quota banner for Hydrogen Medium',
     );
   } finally {
     rmSync(tmpDir, { recursive: true, force: true });
@@ -580,6 +676,7 @@ export function runQuotaHookTests() {
     testPostInvocationMixedPlanExecuteTurnMeasuresAndListsAllModels,
     testPostInvocationPureSkipTurnShowsModelsWithoutCallingUsage,
     testWakeupHydrogenTurnIsSkippedWithoutCallingUsage,
+    testHydrogenMediumIsMeasuredOnPreAndPostInvocation,
     testWakeupNeonTurnMeasuresFromWakeupTurnStart,
     testMixedPlanExecuteWithSystemMessagePreservesAllModels,
   ]);

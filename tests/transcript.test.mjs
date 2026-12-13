@@ -138,12 +138,12 @@ function testResolveActiveModelPrefersPlannerStepModel() {
   assertEquals(fallback, 'gemini-4-hydrogen-low');
 }
 
-function testIsSkippedModelMatchesHydrogenLowAndMediumOnly() {
+function testIsSkippedModelMatchesHydrogenLowOnly() {
   assertEquals(isSkippedModel('gemini-4-hydrogen-low'), true);
-  assertEquals(isSkippedModel('gemini-4-hydrogen-medium'), true);
   assertEquals(isSkippedModel('Gemini 4 Hydrogen (Low)'), true);
-  assertEquals(isSkippedModel('Gemini 4 Hydrogen (Medium)'), true);
 
+  assertEquals(isSkippedModel('gemini-4-hydrogen-medium'), false);
+  assertEquals(isSkippedModel('Gemini 4 Hydrogen (Medium)'), false);
   assertEquals(isSkippedModel('gemini-4-hydrogen-high'), false);
   assertEquals(isSkippedModel('gemini-4-hydrogen-xhigh'), false);
   assertEquals(isSkippedModel('Gemini 4 Hydrogen (High)'), false);
@@ -208,14 +208,14 @@ function testExtractTurnModelsAndSkipHelpers() {
     { type: 'PLANNER_RESPONSE', model: 'claude-opus-5-5-high' },
     { type: 'USER_INPUT', content: 'current turn' },
     { type: 'PLANNER_RESPONSE', model: 'gemini-4-neon-medium', tool_calls: [{ name: 'exit_plan_mode' }] },
-    { type: 'PLANNER_RESPONSE', model: 'gemini-4-hydrogen-medium', tool_calls: [{ name: 'read_file' }] },
-    { type: 'PLANNER_RESPONSE', model: 'gemini-4-hydrogen-medium' },
+    { type: 'PLANNER_RESPONSE', model: 'gemini-4-hydrogen-low', tool_calls: [{ name: 'read_file' }] },
+    { type: 'PLANNER_RESPONSE', model: 'gemini-4-hydrogen-low' },
   ];
 
   const models = extractTurnModels(steps);
   assertEquals(
     models,
-    ['gemini-4-neon-medium', 'gemini-4-hydrogen-medium'],
+    ['gemini-4-neon-medium', 'gemini-4-hydrogen-low'],
     'Extracts deduplicated models from current user turn only',
   );
   assertEquals(shouldSkipTurnModels(models), false, 'Mixed turn is not skipped');
@@ -231,14 +231,19 @@ function testExtractTurnModelsAndSkipHelpers() {
     'Falls back to fallbackModel when no PLANNER_RESPONSE exists',
   );
   assertEquals(
-    shouldSkipTurnModels(['gemini-4-hydrogen-low', 'gemini-4-hydrogen-medium']),
+    shouldSkipTurnModels(['gemini-4-hydrogen-low']),
     true,
     'Pure skip turn returns true',
   );
+  assertEquals(
+    shouldSkipTurnModels(['gemini-4-hydrogen-low', 'gemini-4-hydrogen-medium']),
+    false,
+    'Turn with Hydrogen Medium is not skipped',
+  );
   assertEquals(shouldSkipTurnModels([]), false, 'Empty model list is not skipped');
   assertEquals(
-    selectPrimaryTurnModel(['gemini-4-hydrogen-medium']),
-    'gemini-4-hydrogen-medium',
+    selectPrimaryTurnModel(['gemini-4-hydrogen-low']),
+    'gemini-4-hydrogen-low',
     'Falls back to first model when all are skipped',
   );
 
@@ -247,18 +252,18 @@ function testExtractTurnModelsAndSkipHelpers() {
     { type: 'PLANNER_RESPONSE', model: 'gemini-4-neon-medium', tool_calls: [] },
     { type: 'ERROR_MESSAGE', error: 'Quota: 81.8%' },
     { type: 'SYSTEM_MESSAGE', content: '[Notice] server restart' },
-    { type: 'PLANNER_RESPONSE', model: 'gemini-4-hydrogen-medium', tool_calls: [] },
+    { type: 'PLANNER_RESPONSE', model: 'gemini-4-hydrogen-low', tool_calls: [] },
   ];
   const wakeupModels = extractTurnModels(wakeupSteps);
   assertEquals(
     wakeupModels,
-    ['gemini-4-hydrogen-medium'],
+    ['gemini-4-hydrogen-low'],
     'Wakeup SYSTEM_MESSAGE isolates new turn models from prior completed turn',
   );
   assertEquals(
     shouldSkipTurnModels(wakeupModels),
     true,
-    'Pure Hydrogen Medium wakeup turn is skipped',
+    'Pure Hydrogen Low wakeup turn is skipped',
   );
 
   const mixedPlanExecuteSteps = [
@@ -284,7 +289,7 @@ export function runTranscriptTests() {
     testIsWaitingForUserInputFalseOnUserInputOnlyOrEmpty,
     testIsStartOfUserTurn,
     testResolveActiveModelPrefersPlannerStepModel,
-    testIsSkippedModelMatchesHydrogenLowAndMediumOnly,
+    testIsSkippedModelMatchesHydrogenLowOnly,
     testExtractTurnModelsAndSkipHelpers,
     testDetectOrchestratorUsed,
     testDetectSwarmUsed,
