@@ -58,6 +58,10 @@ Each part means:
 2. Place the folder in `~/.gemini/config/plugins/`, or register its path in `~/.gemini/config/plugins.json`.
 3. The plugin loads automatically and takes effect on your next turn. You can enable or disable it anytime under **Customizations** in Antigravity.
 
+## In Testing
+
+- **24h Weekly Reset Reminder (Windows):** Checks `agy usage --json` every 2 hours via Windows Task Scheduler (`scripts/Register-QuotaResetReminderTask.ps1`) and sends a notification 24 hours before any model group's weekly quota resets (`scripts/Check-QuotaResetReminder.ps1`).
+
 ## More Antigravity Tools
 
 This project is part of [agyTools](https://github.com/silidev/agyTools) — a collection of tools and plugins for Google Antigravity. Check out the full list there for more utilities.
