@@ -101,12 +101,24 @@ function testFormatResetInDays() {
     ' Resets in 4 days.',
   );
   assertEquals(
+    formatResetInDays('2026-12-07T14:00:00Z', '2026-12-04T15:00:00Z'),
+    ' Resets in 3 days.',
+  );
+  assertEquals(
+    formatResetInDays('2026-12-06T22:12:00Z', '2026-12-04T15:00:00Z'),
+    ' Resets in 2.3 days.',
+  );
+  assertEquals(
     formatResetInDays('2026-12-05T15:00:00Z', '2026-12-04T15:00:00Z'),
-    ' Resets in 1 day.',
+    ' Resets in 1.0 days.',
   );
   assertEquals(
     formatResetInDays('2026-12-04T20:00:00Z', '2026-12-04T15:00:00Z'),
-    ' Resets in <1 day.',
+    ' Resets in 0.2 days.',
+  );
+  assertEquals(
+    formatResetInDays('2026-12-04T15:30:00Z', '2026-12-04T15:00:00Z'),
+    ' Resets in <0.1 days.',
   );
   assertEquals(
     formatResetInDays('1970-01-01T00:00:00Z', '2026-12-04T15:00:00Z'),

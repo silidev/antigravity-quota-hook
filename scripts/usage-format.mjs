@@ -169,13 +169,15 @@ export function formatResetInDays(resetTimeIso, measuredAtIso) {
     return '';
   }
 
-  const days = Math.round(diffMs / 86_400_000);
-  if (days === 0) {
-    return ' Resets in <1 day.';
+  const exactDays = diffMs / 86_400_000;
+  const roundedTenths = Math.round(exactDays * 10) / 10;
+  if (roundedTenths < 3) {
+    if (roundedTenths === 0) {
+      return ' Resets in <0.1 days.';
+    }
+    return ` Resets in ${roundedTenths.toFixed(1)} days.`;
   }
-  if (days === 1) {
-    return ' Resets in 1 day.';
-  }
+  const days = Math.round(exactDays);
   return ` Resets in ${days} days.`;
 }
 

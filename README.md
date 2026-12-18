@@ -31,7 +31,7 @@ Each part means:
   - A positive value (e.g. `+10.0pp`) appears if your quota refilled or reset since the last check.
   - Omitted on the very first measurement.
 - **`[5.0 min]`** — The time in minutes that has passed since the previous quota measurement—in other words, the time span over which the `-1.1pp` change occurred. Omitted on the very first measurement.
-- **`Resets in 4 days.`** — Approximate number of days until your weekly quota resets (`<1 day` when less than 12 hours remain; omitted when no reset timer is active).
+- **`Resets in 4 days.`** — Number of days until your weekly quota resets (shown with one decimal place when under 3 days, e.g. `1.5 days`, or `<0.1 days` when under ~1.2 hours; omitted when no reset timer is active).
 - **`Model:` / `Models:`** — Compact short name(s) of the model(s) that ran in the turn, deduplicated in execution order.
 
 > **Note on appearance:** Antigravity displays this line with an `Error` label in the chat UI. This is expected—nothing went wrong and your conversation is unaffected.
