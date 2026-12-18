@@ -13,13 +13,13 @@ Quota: 88.9%, -1.1pp [5.0 min] Resets in 4 days. | Model: Neon High
 When multiple models run in one turn (e.g. Plan + Execute), all models are shown in order:
 
 ```text
-Quota: 88.9%, -1.1pp [5.0 min] Resets in 4 days. | Models: Neon Medium → Hydrogen Medium
+Quota: 88.9%, -1.1pp [5.0 min] Resets in 4 days. | Models: Neon Medium → Helium Medium
 ```
 
 For fast turns that run only a model listed in `skippedModels` (`config.json`), quota polling is skipped and the model is still shown:
 
 ```text
-Quota: skipped | Model: Hydrogen Low
+Quota: skipped | Model: Helium Low
 ```
 
 Each part means:
@@ -40,7 +40,7 @@ Each part means:
 
 - **When you send a new message:** Quietly records a baseline measurement (`turn_start`) in the log and updates the last-known quota without cluttering the chat.
 - **When the agent finishes a reply:** Measures again (`turn_end`), appends to the log, and displays the single-line summary right below the reply. Intermediate tool calls are never delayed.
-- **Skipped models:** Quota polling (`agy usage`) is skipped only when every model used in the turn is listed in `skippedModels` inside `config.json` (e.g. `gemini-4-hydrogen-low`), so quick low-cost replies remain instant (displaying `Quota: skipped | Model: ...`). You can add or remove model IDs, display names, or short names in `config.json` anytime without restarting. If any step in the turn used a non-skipped model (such as Plan+Execute), quota is measured normally and all turn models are listed.
+- **Skipped models:** Quota polling (`agy usage`) is skipped only when every model used in the turn is listed in `skippedModels` inside `config.json` (e.g. `gemini-helium-low`), so quick low-cost replies remain instant (displaying `Quota: skipped | Model: ...`). You can add or remove model IDs, display names, or short names in `config.json` anytime without restarting. If any step in the turn used a non-skipped model (such as Plan+Execute), quota is measured normally and all turn models are listed.
 - Adds roughly 3 seconds at turn start and again right before your next input prompt appears.
 
 ## Where Data & Logs Are Stored
