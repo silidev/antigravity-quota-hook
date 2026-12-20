@@ -61,6 +61,7 @@ Each part means:
 ## In Testing
 
 - **24h Weekly Reset Reminder (Windows):** Checks `agy usage --json` every 2 hours via Windows Task Scheduler (`scripts/Register-QuotaResetReminderTask.ps1`) and sends a notification 24 hours before any model group's weekly quota resets (`scripts/Check-QuotaResetReminder.ps1`).
+- **Auto-reset to a lighter model after planning turns (Windows, optional):** Configure `autoResetModel` in `config.json` (or an untracked `config.local.json` override) with `enabled: true`, `targetModel`, `targetLevel`, `switchScriptPath`, and `onlyWhenForeground: true`. After a finished Orchestrator/planner turn, switches back in the background only if Antigravity is the active foreground window.
 
 ## More Antigravity Tools
 

@@ -1,5 +1,12 @@
 {
   "skippedModels": [
     "gemini-helium-low"
-  ]
+  ],
+  "autoResetModel": {
+    "enabled": false,
+    "targetModel": "Gemini Helium",
+    "targetLevel": "Medium",
+    "switchScriptPath": "",
+    "onlyWhenForeground": true
+  }
 }

@@ -188,6 +188,23 @@ export function isSkippedModel(modelName, skippedModels = loadSkippedModels()) {
 }
 
 /**
+ * Returns only the transcript steps belonging to the current user turn.
+ */
+export function getCurrentTurnSteps(steps) {
+  if (!Array.isArray(steps) || steps.length === 0) {
+    return [];
+  }
+  let startIndex = 0;
+  for (let i = steps.length - 1; i >= 0; i -= 1) {
+    if (isTurnBoundaryStep(steps, i)) {
+      startIndex = i + 1;
+      break;
+    }
+  }
+  return steps.slice(startIndex);
+}
+
+/**
  * Extracts unique model IDs from PLANNER_RESPONSE steps in the current user turn,
  * preserving order of first appearance.
  */
@@ -195,25 +212,14 @@ export function extractTurnModels(steps, fallbackModel = '') {
   const models = [];
   const seen = new Set();
 
-  if (Array.isArray(steps) && steps.length > 0) {
-    let startIndex = 0;
-    for (let i = steps.length - 1; i >= 0; i -= 1) {
-      if (isTurnBoundaryStep(steps, i)) {
-        startIndex = i + 1;
-        break;
-      }
+  for (const step of getCurrentTurnSteps(steps)) {
+    if (step?.type !== 'PLANNER_RESPONSE') {
+      continue;
     }
-
-    for (let i = startIndex; i < steps.length; i += 1) {
-      const step = steps[i];
-      if (step?.type !== 'PLANNER_RESPONSE') {
-        continue;
-      }
-      const model = typeof step.model === 'string' ? step.model.trim() : '';
-      if (model && !seen.has(model)) {
-        seen.add(model);
-        models.push(model);
-      }
+    const model = typeof step.model === 'string' ? step.model.trim() : '';
+    if (model && !seen.has(model)) {
+      seen.add(model);
+      models.push(model);
     }
   }
 
@@ -248,6 +254,13 @@ export function selectPrimaryTurnModel(
     return nonSkipped ?? turnModels[0];
   }
   return typeof fallbackModel === 'string' ? fallbackModel.trim() : '';
+}
+
+/**
+ * Returns true if the Orchestrator (or plan/execute mode) was used in the current turn.
+ */
+export function detectTurnOrchestratorUsed(steps, modelName = '') {
+  return detectOrchestratorUsed(getCurrentTurnSteps(steps), modelName);
 }
 
 /**

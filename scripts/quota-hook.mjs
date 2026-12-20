@@ -3,6 +3,11 @@ import { appendFileSync, mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  loadAutoResetConfig,
+  shouldAutoResetModel,
+  triggerAutoResetModel,
+} from './auto-reset-model.mjs';
+import {
   appendQuotaLogRow,
   fetchConversationName,
   isWeeklyQuotaReset,
@@ -12,6 +17,7 @@ import { loadQuotaState, resolveStateDir, saveQuotaState } from './state.mjs';
 import {
   detectOrchestratorUsed,
   detectSwarmUsed,
+  detectTurnOrchestratorUsed,
   extractTurnModels,
   findLatestPlannerStep,
   isSkippedModel,
@@ -99,6 +105,9 @@ export async function executeQuotaHook(hookInput, options = {}) {
   const now = options.now ?? (() => new Date().toISOString());
   const stderr = options.stderr ?? process.stderr;
   const skippedModels = options.skippedModels ?? loadSkippedModels(options.configPath);
+  const autoResetConfig =
+    options.autoResetConfig ?? loadAutoResetConfig(options.configPath);
+  const spawnSwitch = options.spawnSwitch;
 
   const isPreInvocation = hookInput?.hookEventName === 'PreInvocation';
   const steps = readTranscriptSteps(hookInput?.transcriptPath);
@@ -196,6 +205,17 @@ export async function executeQuotaHook(hookInput, options = {}) {
 
     if (isPreInvocation) {
       return {};
+    }
+
+    if (
+      shouldAutoResetModel({
+        config: autoResetConfig,
+        turnModels,
+        isPreInvocation,
+        turnOrchestratorUsed: detectTurnOrchestratorUsed(steps, modelName),
+      })
+    ) {
+      triggerAutoResetModel(autoResetConfig, spawnSwitch);
     }
 
     return buildInjectUserMessage(markdown);
