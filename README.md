@@ -65,3 +65,4 @@ Each part means:
 ## More Antigravity Tools
 
 This project is part of [agyTools](https://github.com/silidev/agyTools) — a collection of tools and plugins for Google Antigravity. Check out the full list there for more utilities.
+- Searchable web catalog: [silidev.github.io](https://silidev.github.io/#antigravity)
