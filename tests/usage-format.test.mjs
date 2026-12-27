@@ -188,7 +188,7 @@ function testFormatQuotaMarkdownInitialDeltaPositiveAndThirdParty() {
   );
   assertEquals(
     formatQuotaMarkdown(claudeSnap, null),
-    'Quota (Claude and GPT models): 98.5% Resets in 4 days.',
+    'Claude: 98.5%, 4 d left',
   );
 }
 
