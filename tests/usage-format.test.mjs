@@ -178,7 +178,7 @@ function testFormatQuotaMarkdownInitialDeltaPositiveAndThirdParty() {
 
   assertEquals(
     formatQuotaMarkdown(refilledGemini, prevGemini),
-    'Quota: 100.0%, +10.0pp [80.0 min] Resets in 7 days.',
+    'Quota: 100.0%, +10.0pp, 7 d left, 80.0m',
   );
 
   const groups = parseUsageJson(SAMPLE_USAGE_JSON);
