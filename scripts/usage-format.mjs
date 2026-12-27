@@ -228,7 +228,12 @@ export function formatShortModelName(modelId) {
     return `GPT-${gptMatch[1]} ${formatEffort(gptMatch[2])}`;
   }
 
-  return trimmed;
+  const geminiLoose = trimmed.match(/^gemini[\s-]+(?:\d+[\s-]+)?([a-z][a-z0-9]*)[\s-]+\(?(xhigh|high|medium|low)\)?$/i);
+  if (geminiLoose) {
+    return `${capitalizeWord(geminiLoose[1])} ${formatEffort(geminiLoose[2])}`;
+  }
+
+  return trimmed.replace(/^gemini[\s-]+/i, '');
 }
 
 /**

@@ -196,6 +196,8 @@ function testFormatShortModelNameAndModelsTag() {
   assertEquals(formatShortModelName('gemini-4-neon-medium'), 'Neon Medium');
   assertEquals(formatShortModelName('gemini-4-hydrogen-xhigh'), 'Hydrogen XHigh');
   assertEquals(formatShortModelName('Gemini 4 Hydrogen (Low)'), 'Hydrogen Low');
+  assertEquals(formatShortModelName('gemini-helium-low'), 'Helium Low');
+  assertEquals(formatShortModelName('Gemini Helium Low'), 'Helium Low');
   assertEquals(formatShortModelName('claude-opus-5-5-high'), 'Claude Opus 5.5 High');
   assertEquals(formatShortModelName('gpt-5-high'), 'GPT-5 High');
   assertEquals(formatShortModelName('custom-model'), 'custom-model');
