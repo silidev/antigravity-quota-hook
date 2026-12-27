@@ -3,6 +3,7 @@ import {
   extractGroupSnapshot,
   formatElapsedMinutes,
   formatModelsTag,
+  formatPauseTag,
   formatQuotaMarkdown,
   formatResetInDays,
   formatShortModelName,
@@ -223,6 +224,13 @@ function testFormatQuotaMarkdownWithModels() {
   assertEquals(
     formatQuotaMarkdown(currGemini, null, ['gemini-4-neon-medium', 'gemini-4-hydrogen-medium']),
     'Quota: 90.0% Resets in 4 days. | Models: Neon Medium → Hydrogen Medium',
+  );
+  assertEquals(formatPauseTag(null), '');
+  assertEquals(formatPauseTag(-1), '');
+  assertEquals(formatPauseTag(3.45), 'Pausenzeit: 3.5 min');
+  assertEquals(
+    formatQuotaMarkdown(currGemini, null, ['gemini-4-neon-medium'], 3.45),
+    'Quota: 90.0% Resets in 4 days. | Pausenzeit: 3.5 min | Model: Neon Medium',
   );
 }
 

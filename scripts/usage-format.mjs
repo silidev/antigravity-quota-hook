@@ -257,9 +257,24 @@ export function formatModelsTag(turnModels = []) {
 }
 
 /**
+ * Formats the per-conversation idle gap ("Pausenzeit") tag for the chat quota line.
+ */
+export function formatPauseTag(idleGapMin) {
+  if (typeof idleGapMin !== 'number' || !Number.isFinite(idleGapMin) || idleGapMin < 0) {
+    return '';
+  }
+  return `Pausenzeit: ${idleGapMin.toFixed(1)} min`;
+}
+
+/**
  * Builds the single-line chat quota message (weekly quota only).
  */
-export function formatQuotaMarkdown(currSnapshot, prevSnapshot, turnModels = []) {
+export function formatQuotaMarkdown(
+  currSnapshot,
+  prevSnapshot,
+  turnModels = [],
+  idleGapMin = null,
+) {
   const isGemini = /gemini/i.test(currSnapshot?.groupName ?? '');
   const prefix = isGemini ? 'Quota' : `Quota (${currSnapshot.groupName})`;
 
@@ -277,10 +292,12 @@ export function formatQuotaMarkdown(currSnapshot, prevSnapshot, turnModels = [])
     currSnapshot?.weekly?.resetTime ?? '',
     currSnapshot?.measuredAt ?? '',
   );
+  const pauseTag = formatPauseTag(idleGapMin);
+  const pauseSuffix = pauseTag ? ` | ${pauseTag}` : '';
   const modelsTag = formatModelsTag(turnModels);
   const modelsSuffix = modelsTag ? ` | ${modelsTag}` : '';
 
-  return `${prefix}: ${weeklyPart}${elapsedSuffix}${resetSuffix}${modelsSuffix}`;
+  return `${prefix}: ${weeklyPart}${elapsedSuffix}${resetSuffix}${pauseSuffix}${modelsSuffix}`;
 }
 
 /**

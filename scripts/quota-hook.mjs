@@ -206,6 +206,7 @@ export async function executeQuotaHook(hookInput, options = {}) {
       resetTime,
     });
 
+    let idleGapMin = null;
     if (isPreInvocation) {
       recordCacheTurnStart(state, {
         conversationId,
@@ -228,13 +229,14 @@ export async function executeQuotaHook(hookInput, options = {}) {
         transcriptMetrics: extractTranscriptMetrics(steps, hookInput?.transcriptPath),
       });
       if (cacheEntry) {
+        idleGapMin = cacheEntry.idleGapMin;
         appendCacheLogRow(path.join(logsDir, 'cache-ttl-log.csv'), cacheEntry);
       }
     }
 
     const markdown = isPreInvocation
       ? ''
-      : formatQuotaMarkdown(currSnapshot, prevSnapshot, turnModels);
+      : formatQuotaMarkdown(currSnapshot, prevSnapshot, turnModels, idleGapMin);
     state.groups[currSnapshot.groupName] = currSnapshot;
     state.logFiles[currSnapshot.groupName] = logFilePath;
     saveQuotaState(stateFilePath, state);
