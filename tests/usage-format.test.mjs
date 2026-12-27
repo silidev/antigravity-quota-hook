@@ -154,7 +154,7 @@ function testFormatQuotaMarkdownInitialDeltaPositiveAndThirdParty() {
 
   assertEquals(
     formatQuotaMarkdown(currGemini, null),
-    'Quota: 88.9% Resets in 4 days.',
+    'Quota: 88.9%, 4 d left',
   );
 
   const prevGemini = {
@@ -166,7 +166,7 @@ function testFormatQuotaMarkdownInitialDeltaPositiveAndThirdParty() {
 
   assertEquals(
     formatQuotaMarkdown(currGemini, prevGemini),
-    'Quota: 88.9%, -1.1pp [5.0 min] Resets in 4 days.',
+    'Quota: 88.9%, -1.1pp, 4 d left, 5.0m',
   );
 
   const refilledGemini = {
@@ -223,14 +223,14 @@ function testFormatQuotaMarkdownWithModels() {
   };
   assertEquals(
     formatQuotaMarkdown(currGemini, null, ['gemini-4-neon-medium', 'gemini-4-hydrogen-medium']),
-    'Quota: 90.0% Resets in 4 days. | Models: Neon Medium → Hydrogen Medium',
+    'Quota: 90.0%, 4 d left, Neon Medium → Hydrogen Medium',
   );
   assertEquals(formatPauseTag(null), '');
   assertEquals(formatPauseTag(-1), '');
   assertEquals(formatPauseTag(3.45), 'Pausenzeit: 3.5 min');
   assertEquals(
     formatQuotaMarkdown(currGemini, null, ['gemini-4-neon-medium'], 3.45),
-    'Quota: 90.0% Resets in 4 days. | Pausenzeit: 3.5 min | Model: Neon Medium',
+    'Quota: 90.0%, 4 d left, Pause 3.5m, Neon Medium',
   );
 }
 

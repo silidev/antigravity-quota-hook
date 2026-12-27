@@ -267,7 +267,16 @@ export function formatPauseTag(idleGapMin) {
 }
 
 /**
- * Builds the single-line chat quota message (weekly quota only).
+ * Compact "5 d left" / "2.5 d left" / "<0.1 d left" from resetTime.
+ */
+function formatDaysLeft(resetTimeIso, measuredAtIso) {
+  const m = formatResetInDays(resetTimeIso, measuredAtIso).match(/Resets in (<?[\d.]+) days\./);
+  return m ? `${m[1]} d left` : '';
+}
+
+/**
+ * Builds the single-line chat quota message (weekly quota only), e.g.
+ * "Claude: 43.8%, -2.2pp, 5 d left, Pause 2.9m, Sonnet 5.5 Low, 0.3m".
  */
 export function formatQuotaMarkdown(
   currSnapshot,
@@ -275,31 +284,35 @@ export function formatQuotaMarkdown(
   turnModels = [],
   idleGapMin = null,
 ) {
-  const isGemini = /gemini/i.test(currSnapshot?.groupName ?? '');
-  const prefix = isGemini ? 'Quota' : `Quota (${currSnapshot.groupName})`;
+  const group = currSnapshot?.groupName ?? '';
+  const isGemini = /gemini/i.test(group);
+  const label = isGemini ? 'Quota' : (group.trim().split(/\s+/)[0] || 'Quota');
 
-  const weeklyPart = formatWeeklyPart(
-    prevSnapshot?.weekly ?? null,
-    currSnapshot?.weekly ?? null,
+  const parts = [
+    formatWeeklyPart(prevSnapshot?.weekly ?? null, currSnapshot?.weekly ?? null),
+  ];
+  const daysLeft = formatDaysLeft(
+    currSnapshot?.weekly?.resetTime ?? '',
+    currSnapshot?.measuredAt ?? '',
   );
-
+  if (daysLeft) parts.push(daysLeft);
+  if (typeof idleGapMin === 'number' && Number.isFinite(idleGapMin) && idleGapMin >= 0) {
+    parts.push(`Pause ${idleGapMin.toFixed(1)}m`);
+  }
+  const labels = [];
+  for (const model of Array.isArray(turnModels) ? turnModels : []) {
+    const name = formatShortModelName(model).replace(/^Claude /, '');
+    if (name && !labels.includes(name)) labels.push(name);
+  }
+  if (labels.length) parts.push(labels.join(' → '));
   const elapsed = formatElapsedMinutes(
     prevSnapshot?.measuredAt ?? '',
     currSnapshot?.measuredAt ?? '',
   );
-  const elapsedSuffix = elapsed ? ` [${elapsed}]` : '';
-  const resetSuffix = formatResetInDays(
-    currSnapshot?.weekly?.resetTime ?? '',
-    currSnapshot?.measuredAt ?? '',
-  );
-  const pauseTag = formatPauseTag(idleGapMin);
-  const pauseSuffix = pauseTag ? ` | ${pauseTag}` : '';
-  const modelsTag = formatModelsTag(turnModels);
-  const modelsSuffix = modelsTag ? ` | ${modelsTag}` : '';
+  if (elapsed) parts.push(elapsed.replace(/ min$/, 'm'));
 
-  return `${prefix}: ${weeklyPart}${elapsedSuffix}${resetSuffix}${pauseSuffix}${modelsSuffix}`;
+  return `${label}: ${parts.join(', ')}`;
 }
-
 /**
  * Builds the single-line chat message for turns that ran only skipped models.
  */

@@ -7,13 +7,13 @@ A lightweight Google Antigravity plugin that measures your weekly quota when you
 After each finished reply, a single line appears below the agent's message:
 
 ```text
-Quota: 88.9%, -1.1pp [5.0 min] Resets in 4 days. | Model: Neon High
+Quota: 88.9%, -1.1pp, 4 d left, Neon High, 5.0m
 ```
 
 When multiple models run in one turn (e.g. Plan + Execute), all models are shown in order:
 
 ```text
-Quota: 88.9%, -1.1pp [5.0 min] Resets in 4 days. | Models: Neon Medium → Helium Medium
+Quota: 88.9%, -1.1pp, 4 d left, Neon Medium → Helium Medium, 5.0m
 ```
 
 For fast turns that run only a model listed in `skippedModels` (`config.json`), quota polling is skipped and the model is still shown:
@@ -60,7 +60,7 @@ Each part means:
 
 ## In Testing
 
-- **Cache-TTL logging & analysis:** Appends full-precision per-turn metrics (idle gap since previous turn in the same conversation, exact `remaining_fraction` start/end, cost in pp, isolation flag, transcript size, turn/step/tool counts, local hour) to `.state/logs/cache-ttl-log.csv`, and displays `| Pausenzeit: X.X min` in the chat quota line on follow-up turns. Run `node scripts/analyze-cache-ttl.mjs` to inspect quota cost by idle gap, model, and time of day.
+- **Cache-TTL logging & analysis:** Appends full-precision per-turn metrics (idle gap since previous turn in the same conversation, exact `remaining_fraction` start/end, cost in pp, isolation flag, transcript size, turn/step/tool counts, local hour) to `.state/logs/cache-ttl-log.csv`, and displays `Pause X.Xm` in the chat quota line on follow-up turns. Run `node scripts/analyze-cache-ttl.mjs` to inspect quota cost by idle gap, model, and time of day.
 - **24h Weekly Reset Reminder (Windows):** Checks `agy usage --json` every 2 hours via Windows Task Scheduler (`scripts/Register-QuotaResetReminderTask.ps1`) and sends a notification 24 hours before any model group's weekly quota resets (`scripts/Check-QuotaResetReminder.ps1`).
 - **Auto-reset to a lighter model after planning turns (Windows, optional):** Configure `autoResetModel` in `config.json` (or an untracked `config.local.json` override) with `enabled: true`, `targetModel`, `targetLevel`, `switchScriptPath`, and `onlyWhenForeground: true`. After a finished Orchestrator/planner turn, switches back in the background only if Antigravity is the active foreground window.
 
