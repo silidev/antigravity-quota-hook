@@ -20,7 +20,11 @@ function testLoadAndSaveQuotaStateRoundtripAndBackwardCompatibility() {
   try {
     const stateFile = path.join(tmpDir, 'nested', 'quota-state.json');
 
-    assertEquals(loadQuotaState(stateFile), { groups: {}, logFiles: {} }, 'Missing file');
+    assertEquals(
+      loadQuotaState(stateFile),
+      { groups: {}, logFiles: {}, conversations: {}, groupSeq: {} },
+      'Missing file',
+    );
 
     const legacyState = {
       groups: {
@@ -35,7 +39,7 @@ function testLoadAndSaveQuotaStateRoundtripAndBackwardCompatibility() {
     saveQuotaState(stateFile, legacyState);
     assertEquals(
       loadQuotaState(stateFile),
-      { groups: legacyState.groups, logFiles: {} },
+      { groups: legacyState.groups, logFiles: {}, conversations: {}, groupSeq: {} },
       'Legacy state without logFiles',
     );
 
@@ -44,12 +48,22 @@ function testLoadAndSaveQuotaStateRoundtripAndBackwardCompatibility() {
       logFiles: {
         'Gemini Models': path.join(tmpDir, 'logs', 'quota-log-2026-12-04.csv'),
       },
+      conversations: {
+        'conv-1': { lastEndAt: '2026-12-04T13:05:00Z', lastEndModel: 'gemini-helium-medium', lastEndGroup: 'Gemini Models' },
+      },
+      groupSeq: {
+        'Gemini Models': 4,
+      },
     };
     saveQuotaState(stateFile, fullState);
     assertEquals(loadQuotaState(stateFile), fullState, 'Full state roundtrip');
 
     writeFileSync(stateFile, '{invalid', 'utf8');
-    assertEquals(loadQuotaState(stateFile), { groups: {}, logFiles: {} }, 'Corrupt JSON fallback');
+    assertEquals(
+      loadQuotaState(stateFile),
+      { groups: {}, logFiles: {}, conversations: {}, groupSeq: {} },
+      'Corrupt JSON fallback',
+    );
   } finally {
     rmSync(tmpDir, { recursive: true, force: true });
   }

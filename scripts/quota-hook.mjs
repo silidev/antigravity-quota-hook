@@ -8,6 +8,12 @@ import {
   triggerAutoResetModel,
 } from './auto-reset-model.mjs';
 import {
+  appendCacheLogRow,
+  extractTranscriptMetrics,
+  recordCacheTurnEnd,
+  recordCacheTurnStart,
+} from './cache-log.mjs';
+import {
   appendQuotaLogRow,
   fetchConversationName,
   isWeeklyQuotaReset,
@@ -174,6 +180,13 @@ export async function executeQuotaHook(hookInput, options = {}) {
     const conversationId =
       typeof hookInput?.conversationId === 'string' ? hookInput.conversationId : '';
     const conversationName = await fetchConversation(conversationId, env);
+    const orchestrator = detectOrchestratorUsed(steps, modelName);
+    const swarm = detectSwarmUsed(steps);
+    const remainingFraction =
+      typeof currSnapshot.weekly?.remainingFraction === 'number'
+        ? currSnapshot.weekly.remainingFraction
+        : null;
+    const resetTime = currSnapshot.weekly?.resetTime ?? '';
 
     appendQuotaLogRow(logFilePath, {
       timestamp: currSnapshot.measuredAt,
@@ -182,19 +195,42 @@ export async function executeQuotaHook(hookInput, options = {}) {
       conversationId,
       groupName: currSnapshot.groupName,
       model: loggedModel,
-      orchestrator: detectOrchestratorUsed(steps, modelName),
-      swarm: detectSwarmUsed(steps),
-      weeklyRemainingPct:
-        typeof currSnapshot.weekly?.remainingFraction === 'number'
-          ? currSnapshot.weekly.remainingFraction * 100
-          : null,
+      orchestrator,
+      swarm,
+      weeklyRemainingPct: remainingFraction !== null ? remainingFraction * 100 : null,
       deltaPp: delta.kind === 'delta' ? delta.deltaPp : null,
       elapsedMin: computeElapsedMin(
         prevSnapshot?.measuredAt ?? '',
         currSnapshot.measuredAt,
       ),
-      resetTime: currSnapshot.weekly?.resetTime ?? '',
+      resetTime,
     });
+
+    if (isPreInvocation) {
+      recordCacheTurnStart(state, {
+        conversationId,
+        groupName: currSnapshot.groupName,
+        model: loggedModel,
+        remainingFraction,
+        resetTime,
+        timestamp: currSnapshot.measuredAt,
+      });
+    } else {
+      const cacheEntry = recordCacheTurnEnd(state, {
+        conversationId,
+        groupName: currSnapshot.groupName,
+        model: loggedModel,
+        remainingFraction,
+        resetTime,
+        timestamp: currSnapshot.measuredAt,
+        orchestrator,
+        swarm,
+        transcriptMetrics: extractTranscriptMetrics(steps, hookInput?.transcriptPath),
+      });
+      if (cacheEntry) {
+        appendCacheLogRow(path.join(logsDir, 'cache-ttl-log.csv'), cacheEntry);
+      }
+    }
 
     const markdown = isPreInvocation
       ? ''

@@ -23,12 +23,18 @@ export function loadQuotaState(stateFilePath) {
     if (parsed && typeof parsed === 'object' && parsed.groups && typeof parsed.groups === 'object') {
       const logFiles =
         parsed.logFiles && typeof parsed.logFiles === 'object' ? parsed.logFiles : {};
-      return { groups: parsed.groups, logFiles };
+      const conversations =
+        parsed.conversations && typeof parsed.conversations === 'object'
+          ? parsed.conversations
+          : {};
+      const groupSeq =
+        parsed.groupSeq && typeof parsed.groupSeq === 'object' ? parsed.groupSeq : {};
+      return { groups: parsed.groups, logFiles, conversations, groupSeq };
     }
   } catch {
     // Missing or corrupt file falls back to an empty state
   }
-  return { groups: {}, logFiles: {} };
+  return { groups: {}, logFiles: {}, conversations: {}, groupSeq: {} };
 }
 
 /**
