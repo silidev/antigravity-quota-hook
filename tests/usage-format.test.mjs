@@ -1,6 +1,7 @@
 import {
   computeBucketDelta,
   extractGroupSnapshot,
+  formatContextTokensK,
   formatElapsedMinutes,
   formatModelsTag,
   formatPauseTag,
@@ -233,6 +234,20 @@ function testFormatQuotaMarkdownWithModels() {
   assertEquals(
     formatQuotaMarkdown(currGemini, null, ['gemini-4-neon-medium'], 3.45),
     'Quota: 90.0%, 4 d left, Pause 3.5m, Neon Medium',
+  );
+  assertEquals(formatContextTokensK(null), '');
+  assertEquals(formatContextTokensK(0), '');
+  assertEquals(formatContextTokensK(-100), '');
+  assertEquals(formatContextTokensK(100000), '100k');
+  assertEquals(formatContextTokensK(57152), '57k');
+  assertEquals(formatContextTokensK(57552), '58k');
+  assertEquals(
+    formatQuotaMarkdown(currGemini, null, ['gemini-4-neon-medium'], 3.45, 100000),
+    '100k, Quota: 90.0%, 4 d left, Pause 3.5m, Neon Medium',
+  );
+  assertEquals(
+    formatSkippedQuotaMarkdown(['gemini-4-hydrogen-medium'], 99600),
+    '100k, Quota: skipped | Model: Hydrogen Medium',
   );
 }
 

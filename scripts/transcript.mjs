@@ -143,6 +143,29 @@ export function resolveActiveModel(hookInput, plannerStep) {
 }
 
 /**
+ * Extracts total prompt context tokens (`input_tokens + cache_read_tokens`)
+ * from a PLANNER_RESPONSE step, or null when unavailable.
+ */
+export function extractContextTokens(plannerStep) {
+  if (!plannerStep || typeof plannerStep !== 'object') {
+    return null;
+  }
+  const hasInput =
+    typeof plannerStep.input_tokens === 'number' &&
+    Number.isFinite(plannerStep.input_tokens);
+  const hasCache =
+    typeof plannerStep.cache_read_tokens === 'number' &&
+    Number.isFinite(plannerStep.cache_read_tokens);
+  if (!hasInput && !hasCache) {
+    return null;
+  }
+  const total =
+    (hasInput ? plannerStep.input_tokens : 0) +
+    (hasCache ? plannerStep.cache_read_tokens : 0);
+  return total > 0 ? total : null;
+}
+
+/**
  * Loads the configured list of skipped model IDs/names from config.json.
  */
 export function loadSkippedModels(configPath = DEFAULT_CONFIG_PATH) {

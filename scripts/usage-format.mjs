@@ -280,14 +280,25 @@ function formatDaysLeft(resetTimeIso, measuredAtIso) {
 }
 
 /**
+ * Formats a token count as rounded whole thousands with a `k` suffix (e.g. 100000 -> "100k").
+ */
+export function formatContextTokensK(contextTokens) {
+  if (typeof contextTokens !== 'number' || !Number.isFinite(contextTokens) || contextTokens <= 0) {
+    return '';
+  }
+  return `${Math.round(contextTokens / 1000)}k`;
+}
+
+/**
  * Builds the single-line chat quota message (weekly quota only), e.g.
- * "Claude: 43.8%, -2.2pp, 5 d left, Pause 2.9m, Sonnet 5.5 Low, 0.3m".
+ * "100k, Claude: 43.8%, -2.2pp, 5 d left, Pause 2.9m, Sonnet 5.5 Low, 0.3m".
  */
 export function formatQuotaMarkdown(
   currSnapshot,
   prevSnapshot,
   turnModels = [],
   idleGapMin = null,
+  contextTokens = null,
 ) {
   const group = currSnapshot?.groupName ?? '';
   const isGemini = /gemini/i.test(group);
@@ -316,12 +327,16 @@ export function formatQuotaMarkdown(
   );
   if (elapsed) parts.push(elapsed.replace(/ min$/, 'm'));
 
-  return `${label}: ${parts.join(', ')}`;
+  const line = `${label}: ${parts.join(', ')}`;
+  const contextTag = formatContextTokensK(contextTokens);
+  return contextTag ? `${contextTag}, ${line}` : line;
 }
 /**
  * Builds the single-line chat message for turns that ran only skipped models.
  */
-export function formatSkippedQuotaMarkdown(turnModels = []) {
+export function formatSkippedQuotaMarkdown(turnModels = [], contextTokens = null) {
   const modelsTag = formatModelsTag(turnModels);
-  return modelsTag ? `Quota: skipped | ${modelsTag}` : 'Quota: skipped';
+  const line = modelsTag ? `Quota: skipped | ${modelsTag}` : 'Quota: skipped';
+  const contextTag = formatContextTokensK(contextTokens);
+  return contextTag ? `${contextTag}, ${line}` : line;
 }

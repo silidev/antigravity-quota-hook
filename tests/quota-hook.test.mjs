@@ -670,6 +670,71 @@ async function testMixedPlanExecuteWithSystemMessagePreservesAllModels() {
   }
 }
 
+async function testPostInvocationPrependsContextTokensK() {
+  const tmpDir = mkdtempSync(path.join(os.tmpdir(), 'quota-hook-context-'));
+  try {
+    const stateDir = path.join(tmpDir, 'state');
+    const transcriptPath = path.join(tmpDir, 'transcript.jsonl');
+    const lines = [
+      JSON.stringify({ type: 'USER_INPUT', content: 'Check context' }),
+      JSON.stringify({
+        type: 'PLANNER_RESPONSE',
+        model: 'gemini-4-neon-high',
+        input_tokens: 12400,
+        cache_read_tokens: 87600,
+        tool_calls: [],
+      }),
+    ];
+    writeFileSync(transcriptPath, `${lines.join('\n')}\n`, 'utf8');
+
+    const rawUsage = JSON.stringify({
+      status: 'SUCCESS',
+      command: {
+        name: 'usage',
+        data: {
+          groups: [
+            {
+              name: 'Gemini Models',
+              buckets: [
+                {
+                  id: 'gemini-weekly',
+                  window: 'weekly',
+                  remaining_fraction: 0.9,
+                  reset_time: '2026-12-09T12:00:00Z',
+                },
+              ],
+            },
+          ],
+        },
+      },
+    });
+
+    const result = await executeQuotaHook(
+      {
+        hookEventName: 'PostInvocation',
+        transcriptPath,
+        conversationId: 'cid-context',
+        modelName: 'gemini-4-neon-high',
+      },
+      {
+        env: { PLUGIN_DATA: stateDir },
+        execUsage: () => rawUsage,
+        fetchConversation: async () => 'Context Chat',
+        now: () => '2026-12-05T12:00:00Z',
+        stderr: createMemoryStderr().stream,
+      },
+    );
+
+    assertEquals(
+      result,
+      buildInjectUserMessage('100k, Quota: 90.0%, 4 d left, Neon High'),
+      'Prepends rounded context tokens with comma and no label',
+    );
+  } finally {
+    rmSync(tmpDir, { recursive: true, force: true });
+  }
+}
+
 export function runQuotaHookTests() {
   return runAsyncTests(import.meta.url, [
     testTimeoutConfigAndIsTimeoutError,
@@ -683,5 +748,6 @@ export function runQuotaHookTests() {
     testHydrogenMediumIsMeasuredOnPreAndPostInvocation,
     testWakeupNeonTurnMeasuresFromWakeupTurnStart,
     testMixedPlanExecuteWithSystemMessagePreservesAllModels,
+    testPostInvocationPrependsContextTokensK,
   ]);
 }

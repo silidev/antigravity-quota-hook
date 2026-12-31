@@ -4,6 +4,7 @@ import path from 'node:path';
 import {
   detectOrchestratorUsed,
   detectSwarmUsed,
+  extractContextTokens,
   extractTurnModels,
   isSkippedModel,
   isStartOfUserTurn,
@@ -317,6 +318,27 @@ function testExtractTurnModelsAndSkipHelpers() {
   );
 }
 
+function testExtractContextTokens() {
+  assertEquals(extractContextTokens(null), null);
+  assertEquals(extractContextTokens({ type: 'PLANNER_RESPONSE' }), null);
+  assertEquals(
+    extractContextTokens({ type: 'PLANNER_RESPONSE', input_tokens: 0, cache_read_tokens: 0 }),
+    null,
+  );
+  assertEquals(
+    extractContextTokens({ type: 'PLANNER_RESPONSE', input_tokens: 23916, cache_read_tokens: 0 }),
+    23916,
+  );
+  assertEquals(
+    extractContextTokens({ type: 'PLANNER_RESPONSE', input_tokens: 9088, cache_read_tokens: 23917 }),
+    33005,
+  );
+  assertEquals(
+    extractContextTokens({ type: 'PLANNER_RESPONSE', cache_read_tokens: 50000 }),
+    50000,
+  );
+}
+
 export function runTranscriptTests() {
   return runTests(import.meta.url, [
     testParseTranscriptLinesSkipsMalformedAndEmptyLines,
@@ -331,5 +353,6 @@ export function runTranscriptTests() {
     testExtractTurnModelsAndSkipHelpers,
     testDetectOrchestratorUsed,
     testDetectSwarmUsed,
+    testExtractContextTokens,
   ]);
 }
