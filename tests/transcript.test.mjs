@@ -5,6 +5,7 @@ import {
   detectOrchestratorUsed,
   detectSwarmUsed,
   extractContextTokens,
+  extractTurnContextInfo,
   extractTurnModels,
   isSkippedModel,
   isStartOfUserTurn,
@@ -339,6 +340,58 @@ function testExtractContextTokens() {
   );
 }
 
+function testExtractTurnContextInfoDetectsDeltaAndCacheHitOrMiss() {
+  const turn1 = [
+    { type: 'USER_INPUT', content: 'first' },
+    { type: 'PLANNER_RESPONSE', model: 'gemini-helium-medium', input_tokens: 23916, cache_read_tokens: 0 },
+    { type: 'PLANNER_RESPONSE', model: 'gemini-helium-medium', input_tokens: 2895, cache_read_tokens: 54257 },
+  ];
+  assertEquals(
+    extractTurnContextInfo(turn1, turn1[2]),
+    {
+      contextTokens: 57152,
+      contextDeltaTokens: null,
+      cacheHit: null,
+      cacheHitPct: null,
+    },
+    'First turn has no delta or cache-hit status',
+  );
+
+  const warmTurn2 = [
+    ...turn1,
+    { type: 'USER_INPUT', content: 'second warm' },
+    { type: 'PLANNER_RESPONSE', model: 'gemini-helium-medium', input_tokens: 2901, cache_read_tokens: 55105 },
+    { type: 'PLANNER_RESPONSE', model: 'gemini-helium-medium', input_tokens: 2899, cache_read_tokens: 67581 },
+  ];
+  assertEquals(
+    extractTurnContextInfo(warmTurn2, warmTurn2[5]),
+    {
+      contextTokens: 70480,
+      contextDeltaTokens: 13328,
+      cacheHit: true,
+      cacheHitPct: 95,
+    },
+    'Warm second turn reports growth and cache hit from its first planner step',
+  );
+
+  const coldTurn3 = [
+    ...warmTurn2,
+    { type: 'USER_INPUT', content: 'third cold' },
+    { type: 'PLANNER_RESPONSE', model: 'gemini-helium-medium', input_tokens: 71305, cache_read_tokens: 0 },
+    { type: 'PLANNER_RESPONSE', model: 'gemini-helium-medium', input_tokens: 1500, cache_read_tokens: 71305 },
+  ];
+  assertEquals(
+    extractTurnContextInfo(coldTurn3, coldTurn3[8]),
+    {
+      contextTokens: 72805,
+      contextDeltaTokens: 2325,
+      cacheHit: false,
+      cacheHitPct: 0,
+    },
+    'Cold third turn reports miss from its first step even if a later step hits cache',
+  );
+}
+
 export function runTranscriptTests() {
   return runTests(import.meta.url, [
     testParseTranscriptLinesSkipsMalformedAndEmptyLines,
@@ -354,5 +407,6 @@ export function runTranscriptTests() {
     testDetectOrchestratorUsed,
     testDetectSwarmUsed,
     testExtractContextTokens,
+    testExtractTurnContextInfoDetectsDeltaAndCacheHitOrMiss,
   ]);
 }

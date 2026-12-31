@@ -1,6 +1,7 @@
 import {
   computeBucketDelta,
   extractGroupSnapshot,
+  formatContextPrefix,
   formatContextTokensK,
   formatElapsedMinutes,
   formatModelsTag,
@@ -243,11 +244,50 @@ function testFormatQuotaMarkdownWithModels() {
   assertEquals(formatContextTokensK(57552), '58k');
   assertEquals(
     formatQuotaMarkdown(currGemini, null, ['gemini-4-neon-medium'], 3.45, 100000),
-    '100k, Quota: 90.0%, 4 d left, Pause 3.5m, Neon Medium',
+    '100k!, Quota: 90.0%, 4 d left, Pause 3.5m, Neon Medium',
   );
   assertEquals(
     formatSkippedQuotaMarkdown(['gemini-4-hydrogen-medium'], 99600),
     '100k, Quota: skipped | Model: Hydrogen Medium',
+  );
+  assertEquals(formatContextPrefix(null), '');
+  assertEquals(formatContextPrefix(70000), '70k');
+  assertEquals(formatContextPrefix(105000), '105k!');
+  assertEquals(
+    formatContextPrefix({
+      contextTokens: 70480,
+      contextDeltaTokens: 13328,
+      cacheHit: true,
+      cacheHitPct: 96,
+    }),
+    '70k (+13k), hit 96%',
+  );
+  assertEquals(
+    formatContextPrefix({
+      contextTokens: 112000,
+      contextDeltaTokens: 18000,
+      cacheHit: false,
+      cacheHitPct: 0,
+    }),
+    '112k! (+18k), miss',
+  );
+  assertEquals(
+    formatContextPrefix({
+      contextTokens: 42000,
+      contextDeltaTokens: -60000,
+      cacheHit: false,
+      cacheHitPct: 0,
+    }),
+    '42k (-60k), miss',
+  );
+  assertEquals(
+    formatContextPrefix({
+      contextTokens: 57152,
+      contextDeltaTokens: null,
+      cacheHit: null,
+      cacheHitPct: null,
+    }),
+    '57k',
   );
 }
 

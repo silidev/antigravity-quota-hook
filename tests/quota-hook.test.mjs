@@ -727,8 +727,8 @@ async function testPostInvocationPrependsContextTokensK() {
 
     assertEquals(
       result,
-      buildInjectUserMessage('100k, Quota: 90.0%, 4 d left, Neon High'),
-      'Prepends rounded context tokens with comma and no label',
+      buildInjectUserMessage('100k!, Quota: 90.0%, 4 d left, Neon High'),
+      'Prepends rounded context tokens with warn marker, comma, and no label',
     );
   } finally {
     rmSync(tmpDir, { recursive: true, force: true });

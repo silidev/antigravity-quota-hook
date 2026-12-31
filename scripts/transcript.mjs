@@ -166,6 +166,77 @@ export function extractContextTokens(plannerStep) {
 }
 
 /**
+ * Extracts context size, growth since the previous turn, and first-step cache-hit
+ * status for the current user turn.
+ */
+export function extractTurnContextInfo(steps, latestPlannerStep) {
+  const contextTokens = extractContextTokens(latestPlannerStep);
+  if (!Array.isArray(steps) || steps.length === 0) {
+    return {
+      contextTokens,
+      contextDeltaTokens: null,
+      cacheHit: null,
+      cacheHitPct: null,
+    };
+  }
+
+  let turnStartIndex = 0;
+  for (let i = steps.length - 1; i >= 0; i -= 1) {
+    if (isTurnBoundaryStep(steps, i)) {
+      turnStartIndex = i + 1;
+      break;
+    }
+  }
+
+  let prevTurnTokens = null;
+  for (let i = turnStartIndex - 1; i >= 0; i -= 1) {
+    const step = steps[i];
+    if (step?.type === 'PLANNER_RESPONSE') {
+      const tokens = extractContextTokens(step);
+      if (tokens !== null) {
+        prevTurnTokens = tokens;
+        break;
+      }
+    }
+  }
+
+  let firstTurnPlanner = null;
+  for (let i = turnStartIndex; i < steps.length; i += 1) {
+    if (steps[i]?.type === 'PLANNER_RESPONSE') {
+      firstTurnPlanner = steps[i];
+      break;
+    }
+  }
+
+  const contextDeltaTokens =
+    contextTokens !== null && prevTurnTokens !== null
+      ? contextTokens - prevTurnTokens
+      : null;
+
+  let cacheHit = null;
+  let cacheHitPct = null;
+  if (prevTurnTokens !== null && firstTurnPlanner) {
+    const firstTotal = extractContextTokens(firstTurnPlanner);
+    if (firstTotal !== null) {
+      const firstCache =
+        typeof firstTurnPlanner.cache_read_tokens === 'number' &&
+        Number.isFinite(firstTurnPlanner.cache_read_tokens)
+          ? firstTurnPlanner.cache_read_tokens
+          : 0;
+      cacheHit = firstCache > 0;
+      cacheHitPct = Math.round((firstCache / firstTotal) * 100);
+    }
+  }
+
+  return {
+    contextTokens,
+    contextDeltaTokens,
+    cacheHit,
+    cacheHitPct,
+  };
+}
+
+/**
  * Loads the configured list of skipped model IDs/names from config.json.
  */
 export function loadSkippedModels(configPath = DEFAULT_CONFIG_PATH) {

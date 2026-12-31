@@ -279,6 +279,8 @@ function formatDaysLeft(resetTimeIso, measuredAtIso) {
   return m ? `${m[1]} d left` : '';
 }
 
+export const CONTEXT_WARN_TOKENS = 100_000;
+
 /**
  * Formats a token count as rounded whole thousands with a `k` suffix (e.g. 100000 -> "100k").
  */
@@ -290,15 +292,65 @@ export function formatContextTokensK(contextTokens) {
 }
 
 /**
+ * Formats the leading context prefix (e.g. "70k", "105k! (+12k), miss", "70k (+5k), hit 96%").
+ * Accepts either a raw token count or a TurnContextInfo object.
+ */
+export function formatContextPrefix(contextInfo) {
+  if (typeof contextInfo === 'number') {
+    const base = formatContextTokensK(contextInfo);
+    if (!base) {
+      return '';
+    }
+    return contextInfo >= CONTEXT_WARN_TOKENS ? `${base}!` : base;
+  }
+  if (!contextInfo || typeof contextInfo !== 'object') {
+    return '';
+  }
+  const base = formatContextTokensK(contextInfo.contextTokens);
+  if (!base) {
+    return '';
+  }
+
+  let sizePart =
+    contextInfo.contextTokens >= CONTEXT_WARN_TOKENS ? `${base}!` : base;
+
+  if (
+    typeof contextInfo.contextDeltaTokens === 'number' &&
+    Number.isFinite(contextInfo.contextDeltaTokens)
+  ) {
+    const deltaK = Math.round(contextInfo.contextDeltaTokens / 1000);
+    if (deltaK > 0) {
+      sizePart += ` (+${deltaK}k)`;
+    } else if (deltaK < 0) {
+      sizePart += ` (${deltaK}k)`;
+    }
+  }
+
+  const parts = [sizePart];
+  if (contextInfo.cacheHit === false) {
+    parts.push('miss');
+  } else if (contextInfo.cacheHit === true) {
+    const pct =
+      typeof contextInfo.cacheHitPct === 'number' &&
+      Number.isFinite(contextInfo.cacheHitPct)
+        ? ` ${contextInfo.cacheHitPct}%`
+        : '';
+    parts.push(`hit${pct}`);
+  }
+
+  return parts.join(', ');
+}
+
+/**
  * Builds the single-line chat quota message (weekly quota only), e.g.
- * "100k, Claude: 43.8%, -2.2pp, 5 d left, Pause 2.9m, Sonnet 5.5 Low, 0.3m".
+ * "100k!, Claude: 43.8%, -2.2pp, 5 d left, Pause 2.9m, Sonnet 5.5 Low, 0.3m".
  */
 export function formatQuotaMarkdown(
   currSnapshot,
   prevSnapshot,
   turnModels = [],
   idleGapMin = null,
-  contextTokens = null,
+  contextInfo = null,
 ) {
   const group = currSnapshot?.groupName ?? '';
   const isGemini = /gemini/i.test(group);
@@ -328,15 +380,15 @@ export function formatQuotaMarkdown(
   if (elapsed) parts.push(elapsed.replace(/ min$/, 'm'));
 
   const line = `${label}: ${parts.join(', ')}`;
-  const contextTag = formatContextTokensK(contextTokens);
+  const contextTag = formatContextPrefix(contextInfo);
   return contextTag ? `${contextTag}, ${line}` : line;
 }
 /**
  * Builds the single-line chat message for turns that ran only skipped models.
  */
-export function formatSkippedQuotaMarkdown(turnModels = [], contextTokens = null) {
+export function formatSkippedQuotaMarkdown(turnModels = [], contextInfo = null) {
   const modelsTag = formatModelsTag(turnModels);
   const line = modelsTag ? `Quota: skipped | ${modelsTag}` : 'Quota: skipped';
-  const contextTag = formatContextTokensK(contextTokens);
+  const contextTag = formatContextPrefix(contextInfo);
   return contextTag ? `${contextTag}, ${line}` : line;
 }

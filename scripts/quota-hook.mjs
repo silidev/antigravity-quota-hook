@@ -24,7 +24,7 @@ import {
   detectOrchestratorUsed,
   detectSwarmUsed,
   detectTurnOrchestratorUsed,
-  extractContextTokens,
+  extractTurnContextInfo,
   extractTurnModels,
   findLatestPlannerStep,
   isSkippedModel,
@@ -126,7 +126,7 @@ export async function executeQuotaHook(hookInput, options = {}) {
   }
 
   const latest = isPreInvocation ? { plannerStep: null } : findLatestPlannerStep(steps);
-  const contextTokens = isPreInvocation ? null : extractContextTokens(latest.plannerStep);
+  const contextInfo = isPreInvocation ? null : extractTurnContextInfo(steps, latest.plannerStep);
   const fallbackModel = resolveActiveModel(hookInput, latest.plannerStep);
   const turnModels = isPreInvocation ? [] : extractTurnModels(steps, fallbackModel);
 
@@ -135,7 +135,7 @@ export async function executeQuotaHook(hookInput, options = {}) {
       return {};
     }
   } else if (shouldSkipTurnModels(turnModels, skippedModels)) {
-    return buildInjectUserMessage(formatSkippedQuotaMarkdown(turnModels, contextTokens));
+    return buildInjectUserMessage(formatSkippedQuotaMarkdown(turnModels, contextInfo));
   }
 
   const modelName = isPreInvocation
@@ -238,7 +238,7 @@ export async function executeQuotaHook(hookInput, options = {}) {
 
     const markdown = isPreInvocation
       ? ''
-      : formatQuotaMarkdown(currSnapshot, prevSnapshot, turnModels, idleGapMin, contextTokens);
+      : formatQuotaMarkdown(currSnapshot, prevSnapshot, turnModels, idleGapMin, contextInfo);
     state.groups[currSnapshot.groupName] = currSnapshot;
     state.logFiles[currSnapshot.groupName] = logFilePath;
     saveQuotaState(stateFilePath, state);
