@@ -243,7 +243,7 @@ async function testPostInvocationSuccessReturnsQuotaBanner() {
 
     assertEquals(
       result,
-      buildInjectUserMessage('⚠️ Thinking: High (not Medium)\n90% 4.0d, Nh'),
+      buildInjectUserMessage('⚠️ Thinking: High (not Medium)\n90% 4.0d, Nh, 23%/d 🟢'),
       'Successful PostInvocation outputs formatted quota banner with model',
     );
   } finally {
@@ -316,7 +316,7 @@ async function testPostInvocationMixedPlanExecuteTurnMeasuresAndListsAllModels()
     assertEquals(usageCalls, 1, 'Mixed turn executes agy usage');
     assertEquals(
       result,
-      buildInjectUserMessage('91% 4.0d, Nm→Hym'),
+      buildInjectUserMessage('91% 4.0d, Nm→Hym, 23%/d 🟢'),
       'Mixed turn lists all models in order',
     );
   } finally {
@@ -494,7 +494,7 @@ async function testHydrogenMediumIsMeasuredOnPreAndPostInvocation() {
     assertEquals(usageCalls, 2, 'PostInvocation measures Hydrogen Medium');
     assertEquals(
       postResult,
-      buildInjectUserMessage('90% 4.0d, 0.5pp Hym'),
+      buildInjectUserMessage('90% 4.0d, 0.5pp Hym, 22%/d 🟢'),
       'PostInvocation displays quota banner for Hydrogen Medium',
     );
   } finally {
@@ -589,7 +589,7 @@ async function testWakeupNeonTurnMeasuresFromWakeupTurnStart() {
     assertEquals(callIndex, 2, 'PostInvocation measures wakeup end snapshot');
     assertEquals(
       postResult,
-      buildInjectUserMessage('80% 5.5d, 0.5pp Nm'),
+      buildInjectUserMessage('80% 5.5d, 0.5pp Nm, 14%/d'),
       'PostInvocation computes elapsed and delta against wakeup PreInvocation snapshot',
     );
   } finally {
@@ -664,7 +664,7 @@ async function testMixedPlanExecuteWithSystemMessagePreservesAllModels() {
     assertEquals(usageCalls, 1, 'Mixed turn with mid-turn SYSTEM_MESSAGE executes agy usage');
     assertEquals(
       result,
-      buildInjectUserMessage('91% 4.0d, Nm→Hym'),
+      buildInjectUserMessage('91% 4.0d, Nm→Hym, 23%/d 🟢'),
       'Mixed turn with mid-turn SYSTEM_MESSAGE preserves Neon Medium → Hydrogen Medium',
     );
   } finally {
@@ -729,7 +729,7 @@ async function testPostInvocationPrependsContextTokensK() {
 
     assertEquals(
       result,
-      buildInjectUserMessage('⚠️ Thinking: High (not Medium)\n100k!, 90% 4.0d, Nh'),
+      buildInjectUserMessage('⚠️ Thinking: High (not Medium)\n100k!, 90% 4.0d, Nh, 23%/d 🟢'),
       'Prepends rounded context tokens with warn marker, comma, and no label',
     );
   } finally {

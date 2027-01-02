@@ -7,13 +7,13 @@ A lightweight Google Antigravity plugin that measures your weekly quota when you
 After each finished reply, a single line appears below the agent's message:
 
 ```text
-45k, 81% 4.3d, 50% 3.5h, 0.2pp Nm
+45k, 81% 4.3d, 50% 3.5h, 0.2pp Nm, 19%/d 14%/h 🟢
 ```
 
 When multiple models run in one turn (e.g. Plan + Execute), all model codes are shown in order:
 
 ```text
-45k, 81% 4.3d, 50% 3.5h, 0.2pp Nm→Hym
+45k, 81% 4.3d, 50% 3.5h, 0.2pp Nm→Hm, 19%/d 14%/h 🟢
 ```
 
 For fast turns that run only a model listed in `skippedModels` (`config.json`), quota polling is skipped and the model is still shown:
@@ -60,7 +60,7 @@ Each part means:
 
 ## In Testing
 
-- **Ultra-compact quota line:** Shows `45k, 81% 4.3d, 50% 3.5h, 0.2pp Nm` — conversation context tokens (`!` at `>= 100k`), weekly remaining `%` and days to reset, 5-hour remaining `%` and hours to reset, weekly change in `pp` (no `-` for consumption, `+` only on refill/reset), and super-short model codes (`N`/`C`/`He`/`Hy`/`Op`/`So`/`Ha` + `l`/`m`/`h`/`x`, e.g. `Nm`, `Hym`, `Hel`; `ON`/`OC` for Orchestrator; joined with `→` for multi-model turns).
+- **Ultra-compact quota line + pace & warnings:** Shows `45k, 81% 4.3d, 50% 3.5h, 0.2pp Nm, 19%/d 14%/h 🟢` — conversation context tokens (`!` at `>= 100k`), weekly remaining `%` and days to reset, 5-hour remaining `%` and hours to reset, weekly change in `pp` (no `-` for consumption, `+` only on refill/reset), super-short model codes (`N`/`C`/`H` for Helium/`Op`/`So`/`Ha` + `l`/`m`/`h`/`x`, e.g. `Nm`, `Hl`; `ON`/`OC` for Orchestrator; joined with `→`), remaining daily/hourly budget rates (`%/d`, `%/h`), and a `🟢` surplus marker when ahead of weekly pace. Prepends `⚠️ 5h: ...` or `⚠️ Woche: ...` lines when the 5-hour burn rate risks running out before reset or weekly quota falls behind pace.
 - **Non-Medium thinking effort warning:** Prepends a visible `⚠️ Thinking: <Low|High|XHigh> (not Medium)` line above the chat quota banner whenever a turn used a thinking level other than `Medium` (including skipped models), so accidental leftover Low/High/XHigh settings are immediately noticeable.
 - **Cache-TTL logging & analysis:** Appends full-precision per-turn metrics (idle gap since previous turn in the same conversation, exact `remaining_fraction` start/end, cost in pp, isolation flag, transcript size, turn/step/tool counts, local hour) to `.state/logs/cache-ttl-log.csv`, and displays `Pause X.Xm` in the chat quota line on follow-up turns. Run `node scripts/analyze-cache-ttl.mjs` to inspect quota cost by idle gap, model, and time of day.
 - **24h Weekly Reset Reminder (Windows):** Checks `agy usage --json` every 2 hours via Windows Task Scheduler (`scripts/Register-QuotaResetReminderTask.ps1`) and sends a notification 24 hours before any model group's weekly quota resets (`scripts/Check-QuotaResetReminder.ps1`).

@@ -19,6 +19,7 @@ import {
   isWeeklyQuotaReset,
   resolveActiveLogPath,
 } from './quota-log.mjs';
+import { recordRecentSample } from './quota-pace.mjs';
 import { loadQuotaState, resolveStateDir, saveQuotaState } from './state.mjs';
 import {
   detectOrchestratorUsed,
@@ -237,9 +238,18 @@ export async function executeQuotaHook(hookInput, options = {}) {
       }
     }
 
+    const recentSamples = state.recentSamples?.[currSnapshot.groupName] ?? [];
     const markdown = isPreInvocation
       ? ''
-      : formatQuotaMarkdown(currSnapshot, prevSnapshot, turnModels, idleGapMin, contextInfo);
+      : formatQuotaMarkdown(
+          currSnapshot,
+          prevSnapshot,
+          turnModels,
+          idleGapMin,
+          contextInfo,
+          recentSamples,
+        );
+    recordRecentSample(state, currSnapshot);
     state.groups[currSnapshot.groupName] = currSnapshot;
     state.logFiles[currSnapshot.groupName] = logFilePath;
     saveQuotaState(stateFilePath, state);

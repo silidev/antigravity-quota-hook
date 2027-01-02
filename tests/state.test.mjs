@@ -22,7 +22,7 @@ function testLoadAndSaveQuotaStateRoundtripAndBackwardCompatibility() {
 
     assertEquals(
       loadQuotaState(stateFile),
-      { groups: {}, logFiles: {}, conversations: {}, groupSeq: {} },
+      { groups: {}, logFiles: {}, conversations: {}, groupSeq: {}, recentSamples: {} },
       'Missing file',
     );
 
@@ -39,7 +39,7 @@ function testLoadAndSaveQuotaStateRoundtripAndBackwardCompatibility() {
     saveQuotaState(stateFile, legacyState);
     assertEquals(
       loadQuotaState(stateFile),
-      { groups: legacyState.groups, logFiles: {}, conversations: {}, groupSeq: {} },
+      { groups: legacyState.groups, logFiles: {}, conversations: {}, groupSeq: {}, recentSamples: {} },
       'Legacy state without logFiles',
     );
 
@@ -54,6 +54,7 @@ function testLoadAndSaveQuotaStateRoundtripAndBackwardCompatibility() {
       groupSeq: {
         'Gemini Models': 4,
       },
+      recentSamples: {},
     };
     saveQuotaState(stateFile, fullState);
     assertEquals(loadQuotaState(stateFile), fullState, 'Full state roundtrip');
@@ -61,7 +62,7 @@ function testLoadAndSaveQuotaStateRoundtripAndBackwardCompatibility() {
     writeFileSync(stateFile, '{invalid', 'utf8');
     assertEquals(
       loadQuotaState(stateFile),
-      { groups: {}, logFiles: {}, conversations: {}, groupSeq: {} },
+      { groups: {}, logFiles: {}, conversations: {}, groupSeq: {}, recentSamples: {} },
       'Corrupt JSON fallback',
     );
   } finally {

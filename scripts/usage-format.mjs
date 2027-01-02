@@ -1,3 +1,9 @@
+import {
+  computeQuotaPace,
+  formatPaceSuffix,
+  formatPaceWarnings,
+} from './quota-pace.mjs';
+
 /**
  * Parses the JSON stdout of `agy usage --json` and returns the quota groups array.
  */
@@ -442,7 +448,7 @@ const COMPACT_EFFORT_MAP = {
 const COMPACT_FAMILY_MAP = {
   neon: 'N',
   carbon: 'C',
-  helium: 'He',
+  helium: 'H',
   hydrogen: 'Hy',
   opus: 'Op',
   sonnet: 'So',
@@ -504,7 +510,7 @@ function formatBucketCompact(bucket, measuredAtIso, unit) {
 
 /**
  * Builds the ultra-compact single-line chat quota message, e.g.
- * "45k, 81% 4.3d, 50% 3.5h, 0.2pp Nm".
+ * "45k, 81% 4.3d, 50% 3.5h, 0.2pp Nm, 19%/d 14%/h 🟢".
  */
 export function formatQuotaMarkdown(
   currSnapshot,
@@ -512,6 +518,7 @@ export function formatQuotaMarkdown(
   turnModels = [],
   _idleGapMin = null,
   contextInfo = null,
+  recentSamples = [],
 ) {
   const contextTokens =
     typeof contextInfo === 'number' ? contextInfo : contextInfo?.contextTokens;
@@ -546,11 +553,17 @@ export function formatQuotaMarkdown(
   const modelsText = modelCodes.join('→');
   const tailPart = [deltaText, modelsText].filter(Boolean).join(' ');
 
-  const quotaLine = [contextPart, weeklyPart, fiveHourPart, tailPart]
+  const pace = computeQuotaPace(currSnapshot, recentSamples);
+  const paceSuffix = formatPaceSuffix(pace);
+
+  const quotaLine = [contextPart, weeklyPart, fiveHourPart, tailPart, paceSuffix]
     .filter(Boolean)
     .join(', ');
-  const effortWarning = formatEffortWarning(turnModels);
-  return effortWarning ? `${effortWarning}\n${quotaLine}` : quotaLine;
+  const warnings = [
+    formatEffortWarning(turnModels),
+    ...formatPaceWarnings(pace),
+  ].filter(Boolean);
+  return warnings.length > 0 ? `${warnings.join('\n')}\n${quotaLine}` : quotaLine;
 }
 /**
  * Builds the chat message for turns that ran only skipped models.
