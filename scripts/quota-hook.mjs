@@ -39,6 +39,7 @@ import {
 import {
   computeBucketDelta,
   extractGroupSnapshot,
+  formatEffortWarning,
   formatModelsTag,
   formatQuotaMarkdown,
   formatSkippedQuotaMarkdown,
@@ -263,9 +264,13 @@ export async function executeQuotaHook(hookInput, options = {}) {
     logHookError(stateDir, err, stderr);
     if (!isPreInvocation && isTimeoutError(err)) {
       const modelsTag = formatModelsTag(turnModels);
-      const timeoutMsg = modelsTag
+      const timeoutLine = modelsTag
         ? `${TIMEOUT_USER_MESSAGE} | ${modelsTag}`
         : TIMEOUT_USER_MESSAGE;
+      const effortWarning = formatEffortWarning(turnModels);
+      const timeoutMsg = effortWarning
+        ? `${effortWarning}\n${timeoutLine}`
+        : timeoutLine;
       return buildInjectUserMessage(timeoutMsg);
     }
     return {};

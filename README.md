@@ -60,6 +60,7 @@ Each part means:
 
 ## In Testing
 
+- **Non-Medium thinking effort warning:** Prepends a visible `⚠️ Thinking: <Low|High|XHigh> (not Medium)` line above the chat quota banner whenever a turn used a thinking level other than `Medium` (including skipped models), so accidental leftover Low/High/XHigh settings are immediately noticeable.
 - **Leading context size & cache status:** Shows the current context size at the very beginning of the chat line (e.g. `70k`, with `!` at `>= 100k`), growth since the previous turn (`(+12k)` / `(-5k)`), and whether the turn started with a warm prompt cache (`hit 96%`) or a cold cache (`miss`), so you can easily judge when `/compact` is worthwhile.
 - **Cache-TTL logging & analysis:** Appends full-precision per-turn metrics (idle gap since previous turn in the same conversation, exact `remaining_fraction` start/end, cost in pp, isolation flag, transcript size, turn/step/tool counts, local hour) to `.state/logs/cache-ttl-log.csv`, and displays `Pause X.Xm` in the chat quota line on follow-up turns. Run `node scripts/analyze-cache-ttl.mjs` to inspect quota cost by idle gap, model, and time of day.
 - **24h Weekly Reset Reminder (Windows):** Checks `agy usage --json` every 2 hours via Windows Task Scheduler (`scripts/Register-QuotaResetReminderTask.ps1`) and sends a notification 24 hours before any model group's weekly quota resets (`scripts/Check-QuotaResetReminder.ps1`).

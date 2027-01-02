@@ -97,7 +97,9 @@ async function testPostInvocationTimeoutShowsBannerAndLogsError() {
 
     assertEquals(
       result,
-      buildInjectUserMessage(`${TIMEOUT_USER_MESSAGE} | Model: Neon High`),
+      buildInjectUserMessage(
+        `⚠️ Thinking: High (not Medium)\n${TIMEOUT_USER_MESSAGE} | Model: Neon High`,
+      ),
       'PostInvocation timeout returns visible injectSteps banner with model',
     );
 
@@ -241,7 +243,7 @@ async function testPostInvocationSuccessReturnsQuotaBanner() {
 
     assertEquals(
       result,
-      buildInjectUserMessage('Quota: 90.0%, 4 d left, Neon High'),
+      buildInjectUserMessage('⚠️ Thinking: High (not Medium)\nQuota: 90.0%, 4 d left, Neon High'),
       'Successful PostInvocation outputs formatted quota banner with model',
     );
   } finally {
@@ -350,7 +352,7 @@ async function testPostInvocationPureSkipTurnShowsModelsWithoutCallingUsage() {
     assertEquals(usageCalls, 0, 'Pure skip turn does not call agy usage');
     assertEquals(
       result,
-      buildInjectUserMessage('Quota: skipped | Model: Hydrogen Low'),
+      buildInjectUserMessage('⚠️ Thinking: Low (not Medium)\nQuota: skipped | Model: Hydrogen Low'),
       'Pure skip turn still displays skipped model',
     );
   } finally {
@@ -394,7 +396,7 @@ async function testWakeupHydrogenTurnIsSkippedWithoutCallingUsage() {
     assertEquals(usageCalls, 0, 'Wakeup turn with only Hydrogen Low does not call agy usage');
     assertEquals(
       result,
-      buildInjectUserMessage('Quota: skipped | Model: Hydrogen Low'),
+      buildInjectUserMessage('⚠️ Thinking: Low (not Medium)\nQuota: skipped | Model: Hydrogen Low'),
       'Wakeup turn does not pull Neon Medium from prior turn',
     );
   } finally {
@@ -727,7 +729,7 @@ async function testPostInvocationPrependsContextTokensK() {
 
     assertEquals(
       result,
-      buildInjectUserMessage('100k!, Quota: 90.0%, 4 d left, Neon High'),
+      buildInjectUserMessage('⚠️ Thinking: High (not Medium)\n100k!, Quota: 90.0%, 4 d left, Neon High'),
       'Prepends rounded context tokens with warn marker, comma, and no label',
     );
   } finally {

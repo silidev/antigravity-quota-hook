@@ -196,6 +196,45 @@ function formatEffort(rawEffort) {
   return EFFORT_LABELS[rawEffort.toLowerCase()] ?? capitalizeWord(rawEffort);
 }
 
+const EFFORT_SUFFIX_RE = /(?:[\s-(]+)(xhigh|high|medium|low)\)?$/i;
+
+/**
+ * Extracts normalized thinking effort ('Low', 'Medium', 'High', 'XHigh')
+ * from a model ID or display name, or '' when none is present.
+ */
+export function extractModelEffort(modelId) {
+  if (typeof modelId !== 'string') {
+    return '';
+  }
+  const trimmed = modelId.trim();
+  if (!trimmed) {
+    return '';
+  }
+  const match = trimmed.match(EFFORT_SUFFIX_RE);
+  return match ? formatEffort(match[1]) : '';
+}
+
+/**
+ * Builds a warning line when any turn model used a non-Medium thinking effort
+ * (Low, High, XHigh), or '' when all detected efforts are Medium or absent.
+ */
+export function formatEffortWarning(turnModels = []) {
+  if (!Array.isArray(turnModels) || turnModels.length === 0) {
+    return '';
+  }
+  const nonMediumEfforts = [];
+  for (const model of turnModels) {
+    const effort = extractModelEffort(model);
+    if (effort && effort !== 'Medium' && !nonMediumEfforts.includes(effort)) {
+      nonMediumEfforts.push(effort);
+    }
+  }
+  if (nonMediumEfforts.length === 0) {
+    return '';
+  }
+  return `⚠️ Thinking: ${nonMediumEfforts.join(', ')} (not Medium)`;
+}
+
 /**
  * Formats a model ID or display name into a compact short label.
  */
@@ -381,14 +420,18 @@ export function formatQuotaMarkdown(
 
   const line = `${label}: ${parts.join(', ')}`;
   const contextTag = formatContextPrefix(contextInfo);
-  return contextTag ? `${contextTag}, ${line}` : line;
+  const quotaLine = contextTag ? `${contextTag}, ${line}` : line;
+  const effortWarning = formatEffortWarning(turnModels);
+  return effortWarning ? `${effortWarning}\n${quotaLine}` : quotaLine;
 }
 /**
- * Builds the single-line chat message for turns that ran only skipped models.
+ * Builds the chat message for turns that ran only skipped models.
  */
 export function formatSkippedQuotaMarkdown(turnModels = [], contextInfo = null) {
   const modelsTag = formatModelsTag(turnModels);
   const line = modelsTag ? `Quota: skipped | ${modelsTag}` : 'Quota: skipped';
   const contextTag = formatContextPrefix(contextInfo);
-  return contextTag ? `${contextTag}, ${line}` : line;
+  const quotaLine = contextTag ? `${contextTag}, ${line}` : line;
+  const effortWarning = formatEffortWarning(turnModels);
+  return effortWarning ? `${effortWarning}\n${quotaLine}` : quotaLine;
 }

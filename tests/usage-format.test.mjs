@@ -1,8 +1,10 @@
 import {
   computeBucketDelta,
   extractGroupSnapshot,
+  extractModelEffort,
   formatContextPrefix,
   formatContextTokensK,
+  formatEffortWarning,
   formatElapsedMinutes,
   formatModelsTag,
   formatPauseTag,
@@ -291,6 +293,55 @@ function testFormatQuotaMarkdownWithModels() {
   );
 }
 
+function testExtractModelEffortAndWarning() {
+  assertEquals(extractModelEffort('gemini-4-neon-medium'), 'Medium');
+  assertEquals(extractModelEffort('gemini-4-neon-high'), 'High');
+  assertEquals(extractModelEffort('gemini-4-hydrogen-xhigh'), 'XHigh');
+  assertEquals(extractModelEffort('gemini-helium-low'), 'Low');
+  assertEquals(extractModelEffort('Gemini 4 Hydrogen (Low)'), 'Low');
+  assertEquals(extractModelEffort('Gemini Neon (Medium)'), 'Medium');
+  assertEquals(extractModelEffort('claude-sonnet-5-5-low'), 'Low');
+  assertEquals(extractModelEffort('gpt-5-high'), 'High');
+  assertEquals(extractModelEffort('Orchestrator (Neon)'), '');
+  assertEquals(extractModelEffort('custom-model'), '');
+  assertEquals(extractModelEffort(''), '');
+
+  assertEquals(formatEffortWarning([]), '');
+  assertEquals(formatEffortWarning(['gemini-4-neon-medium']), '');
+  assertEquals(formatEffortWarning(['Orchestrator (Neon)']), '');
+  assertEquals(
+    formatEffortWarning(['gemini-4-neon-high']),
+    '⚠️ Thinking: High (not Medium)',
+  );
+  assertEquals(
+    formatEffortWarning(['gemini-helium-low']),
+    '⚠️ Thinking: Low (not Medium)',
+  );
+  assertEquals(
+    formatEffortWarning(['gemini-4-hydrogen-xhigh']),
+    '⚠️ Thinking: XHigh (not Medium)',
+  );
+  assertEquals(
+    formatEffortWarning(['gemini-4-neon-high', 'gemini-helium-low', 'gemini-4-neon-high']),
+    '⚠️ Thinking: High, Low (not Medium)',
+  );
+
+  const currGemini = {
+    groupName: 'Gemini Models',
+    fiveHour: null,
+    weekly: { remainingFraction: 0.9, resetTime: '2026-12-09T12:00:00Z' },
+    measuredAt: '2026-12-05T12:00:00Z',
+  };
+  assertEquals(
+    formatQuotaMarkdown(currGemini, null, ['gemini-4-neon-high']),
+    '⚠️ Thinking: High (not Medium)\nQuota: 90.0%, 4 d left, Neon High',
+  );
+  assertEquals(
+    formatSkippedQuotaMarkdown(['gemini-helium-low'], 50000),
+    '⚠️ Thinking: Low (not Medium)\n50k, Quota: skipped | Model: Helium Low',
+  );
+}
+
 export function runUsageFormatTests() {
   return runTests(import.meta.url, [
     testParseAndSelectQuotaGroup,
@@ -300,5 +351,6 @@ export function runUsageFormatTests() {
     testFormatQuotaMarkdownInitialDeltaPositiveAndThirdParty,
     testFormatShortModelNameAndModelsTag,
     testFormatQuotaMarkdownWithModels,
+    testExtractModelEffortAndWarning,
   ]);
 }
