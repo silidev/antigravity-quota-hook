@@ -162,7 +162,7 @@ function testFormatQuotaMarkdownInitialDeltaPositiveAndThirdParty() {
 
   assertEquals(
     formatQuotaMarkdown(currGemini, null),
-    '89% 4.2d, 93%, 21%/d 🟢',
+    '🟢 89% 4.2d, 93%, 21%/d',
   );
 
   const prevGemini = {
@@ -174,7 +174,7 @@ function testFormatQuotaMarkdownInitialDeltaPositiveAndThirdParty() {
 
   assertEquals(
     formatQuotaMarkdown(currGemini, prevGemini),
-    '89% 4.2d, 93%, 1.1pp, 21%/d 🟢',
+    '🟢 89% 4.2d, 93%, 1.1pp, 21%/d',
   );
 
   const refilledGemini = {
@@ -196,7 +196,7 @@ function testFormatQuotaMarkdownInitialDeltaPositiveAndThirdParty() {
   );
   assertEquals(
     formatQuotaMarkdown(claudeSnap, null),
-    '99% 4.5d, 95% 2.2h, 22%/d 44%/h 🟢',
+    '🟢 99% 4.5d, 95% 2.2h, 22%/d 44%/h',
   );
 }
 
@@ -233,14 +233,14 @@ function testFormatQuotaMarkdownWithModels() {
   };
   assertEquals(
     formatQuotaMarkdown(currGemini, null, ['gemini-4-neon-medium', 'gemini-4-hydrogen-medium']),
-    '90% 4.0d, Nm→Hym, 23%/d 🟢',
+    '🟢 90% 4.0d, Nm→Hym, 23%/d',
   );
   assertEquals(formatPauseTag(null), '');
   assertEquals(formatPauseTag(-1), '');
   assertEquals(formatPauseTag(3.45), 'Pausenzeit: 3.5 min');
   assertEquals(
     formatQuotaMarkdown(currGemini, null, ['gemini-4-neon-medium'], 3.45),
-    '90% 4.0d, Nm, 23%/d 🟢',
+    '🟢 90% 4.0d, Nm, 23%/d',
   );
   assertEquals(formatContextTokensK(null), '');
   assertEquals(formatContextTokensK(0), '');
@@ -250,7 +250,7 @@ function testFormatQuotaMarkdownWithModels() {
   assertEquals(formatContextTokensK(57552), '58k');
   assertEquals(
     formatQuotaMarkdown(currGemini, null, ['gemini-4-neon-medium'], 3.45, 100000),
-    '100k!, 90% 4.0d, Nm, 23%/d 🟢',
+    '🟢 100k!, 90% 4.0d, Nm, 23%/d',
   );
   assertEquals(
     formatSkippedQuotaMarkdown(['gemini-4-hydrogen-medium'], 99600),
@@ -338,7 +338,7 @@ function testExtractModelEffortAndWarning() {
   };
   assertEquals(
     formatQuotaMarkdown(currGemini, null, ['gemini-4-neon-high']),
-    '⚠️ Thinking: High (not Medium)\n90% 4.0d, Nh, 23%/d 🟢',
+    '⚠️ Thinking: High (not Medium)\n🟢 90% 4.0d, Nh, 23%/d',
   );
   assertEquals(
     formatSkippedQuotaMarkdown(['gemini-helium-low'], 50000),
@@ -397,7 +397,7 @@ function testCompactFormatHelpersAndExampleLine() {
       5,
       { contextTokens: 45000, contextDeltaTokens: 5000, cacheHit: true, cacheHitPct: 90 },
     ),
-    '45k, 81% 4.3d, 50% 3.5h, 0.2pp Nm, 19%/d 14%/h 🟢',
+    '🟢 45k, 81% 4.3d, 50% 3.5h, 0.2pp Nm, 19%/d 14%/h',
   );
 }
 

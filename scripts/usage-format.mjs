@@ -1,5 +1,6 @@
 import {
   computeQuotaPace,
+  formatPaceStatusDot,
   formatPaceSuffix,
   formatPaceWarnings,
 } from './quota-pace.mjs';
@@ -510,7 +511,7 @@ function formatBucketCompact(bucket, measuredAtIso, unit) {
 
 /**
  * Builds the ultra-compact single-line chat quota message, e.g.
- * "45k, 81% 4.3d, 50% 3.5h, 0.2pp Nm, 19%/d 14%/h 🟢".
+ * "🟢 45k, 81% 4.3d, 50% 3.5h, 0.2pp Nm, 19%/d 14%/h".
  */
 export function formatQuotaMarkdown(
   currSnapshot,
@@ -554,11 +555,13 @@ export function formatQuotaMarkdown(
   const tailPart = [deltaText, modelsText].filter(Boolean).join(' ');
 
   const pace = computeQuotaPace(currSnapshot, recentSamples);
+  const statusDot = formatPaceStatusDot(pace);
   const paceSuffix = formatPaceSuffix(pace);
 
-  const quotaLine = [contextPart, weeklyPart, fiveHourPart, tailPart, paceSuffix]
+  const baseLine = [contextPart, weeklyPart, fiveHourPart, tailPart, paceSuffix]
     .filter(Boolean)
     .join(', ');
+  const quotaLine = statusDot && baseLine ? `${statusDot} ${baseLine}` : statusDot || baseLine;
   const warnings = [
     formatEffortWarning(turnModels),
     ...formatPaceWarnings(pace),

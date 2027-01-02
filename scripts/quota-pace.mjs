@@ -194,7 +194,23 @@ export function computeQuotaPace(currSnapshot, recentSamples = []) {
 }
 
 /**
- * Formats the compact suffix (e.g. "19%/d 14%/h 🟢" or "19%/d").
+ * Returns the leading status dot ('🟢' on surplus, '🔴' on pace warning, else '').
+ */
+export function formatPaceStatusDot(pace) {
+  if (!pace || typeof pace !== 'object') {
+    return '';
+  }
+  if (pace.fiveHourWarning || pace.weeklyWarning) {
+    return '🔴';
+  }
+  if (pace.hasSurplus) {
+    return '🟢';
+  }
+  return '';
+}
+
+/**
+ * Formats the compact rate suffix (e.g. "19%/d 14%/h" or "19%/d").
  */
 export function formatPaceSuffix(pace) {
   if (!pace || typeof pace !== 'object') {
@@ -207,11 +223,7 @@ export function formatPaceSuffix(pace) {
   if (pace.fiveHourRatePerHour !== null && pace.fiveHourRatePerHour !== undefined) {
     rates.push(`${pace.fiveHourRatePerHour}%/h`);
   }
-  const rateText = rates.join(' ');
-  if (pace.hasSurplus) {
-    return rateText ? `${rateText} 🟢` : '🟢';
-  }
-  return rateText;
+  return rates.join(' ');
 }
 
 /**

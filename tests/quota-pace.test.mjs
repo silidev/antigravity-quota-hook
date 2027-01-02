@@ -1,5 +1,6 @@
 import {
   computeQuotaPace,
+  formatPaceStatusDot,
   formatPaceSuffix,
   formatPaceWarnings,
   recordRecentSample,
@@ -64,7 +65,8 @@ function testSurplusGreenIndicator() {
   assertEquals(pace.hasSurplus, true);
   assertEquals(pace.fiveHourWarning, '');
   assertEquals(pace.weeklyWarning, '');
-  assertEquals(formatPaceSuffix(pace), '19%/d 14%/h 🟢');
+  assertEquals(formatPaceStatusDot(pace), '🟢');
+  assertEquals(formatPaceSuffix(pace), '19%/d 14%/h');
 
   const endOfWeekSnap = {
     groupName: 'Gemini Models',
@@ -96,6 +98,7 @@ function testFiveHourBurnRateEtaWarningSuppressesGreen() {
     '⚠️ 5h: leer in ~1.7h bei 30%/h (Reset 3.5h)',
   );
   assertEquals(pace.hasSurplus, false, 'Warning suppresses green surplus indicator');
+  assertEquals(formatPaceStatusDot(pace), '🔴');
   assertEquals(formatPaceSuffix(pace), '19%/d 14%/h');
   assertEquals(formatPaceWarnings(pace), [
     '⚠️ 5h: leer in ~1.7h bei 30%/h (Reset 3.5h)',
@@ -149,6 +152,7 @@ function testFiveHourLowFallbackAndWeeklyWarningAndTinyHours() {
   const weeklyPace = computeQuotaPace(behindWeekly, []);
   assertEquals(weeklyPace.weeklyWarning, '⚠️ Woche: -21% hinter Soll (9%/d)');
   assertEquals(weeklyPace.hasSurplus, false);
+  assertEquals(formatPaceStatusDot(weeklyPace), '🔴');
 
   const tinyHours = {
     groupName: 'Gemini Models',
