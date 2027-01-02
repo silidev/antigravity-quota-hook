@@ -2,6 +2,10 @@ import {
   computeBucketDelta,
   extractGroupSnapshot,
   extractModelEffort,
+  formatCompactDays,
+  formatCompactDeltaPp,
+  formatCompactHours,
+  formatCompactModelCode,
   formatContextPrefix,
   formatContextTokensK,
   formatEffortWarning,
@@ -158,7 +162,7 @@ function testFormatQuotaMarkdownInitialDeltaPositiveAndThirdParty() {
 
   assertEquals(
     formatQuotaMarkdown(currGemini, null),
-    'Quota: 88.9%, 4 d left',
+    '89% 4.2d, 93%',
   );
 
   const prevGemini = {
@@ -170,7 +174,7 @@ function testFormatQuotaMarkdownInitialDeltaPositiveAndThirdParty() {
 
   assertEquals(
     formatQuotaMarkdown(currGemini, prevGemini),
-    'Quota: 88.9%, -1.1pp, 4 d left, 5.0m',
+    '89% 4.2d, 93%, 1.1pp',
   );
 
   const refilledGemini = {
@@ -182,7 +186,7 @@ function testFormatQuotaMarkdownInitialDeltaPositiveAndThirdParty() {
 
   assertEquals(
     formatQuotaMarkdown(refilledGemini, prevGemini),
-    'Quota: 100.0%, +10.0pp, 7 d left, 80.0m',
+    '100% 7.0d, 100%, +10.0pp',
   );
 
   const groups = parseUsageJson(SAMPLE_USAGE_JSON);
@@ -192,7 +196,7 @@ function testFormatQuotaMarkdownInitialDeltaPositiveAndThirdParty() {
   );
   assertEquals(
     formatQuotaMarkdown(claudeSnap, null),
-    'Claude: 98.5%, 4 d left',
+    '99% 4.5d, 95% 2.2h',
   );
 }
 
@@ -229,14 +233,14 @@ function testFormatQuotaMarkdownWithModels() {
   };
   assertEquals(
     formatQuotaMarkdown(currGemini, null, ['gemini-4-neon-medium', 'gemini-4-hydrogen-medium']),
-    'Quota: 90.0%, 4 d left, Neon Medium → Hydrogen Medium',
+    '90% 4.0d, Nm→Hym',
   );
   assertEquals(formatPauseTag(null), '');
   assertEquals(formatPauseTag(-1), '');
   assertEquals(formatPauseTag(3.45), 'Pausenzeit: 3.5 min');
   assertEquals(
     formatQuotaMarkdown(currGemini, null, ['gemini-4-neon-medium'], 3.45),
-    'Quota: 90.0%, 4 d left, Pause 3.5m, Neon Medium',
+    '90% 4.0d, Nm',
   );
   assertEquals(formatContextTokensK(null), '');
   assertEquals(formatContextTokensK(0), '');
@@ -246,7 +250,7 @@ function testFormatQuotaMarkdownWithModels() {
   assertEquals(formatContextTokensK(57552), '58k');
   assertEquals(
     formatQuotaMarkdown(currGemini, null, ['gemini-4-neon-medium'], 3.45, 100000),
-    '100k!, Quota: 90.0%, 4 d left, Pause 3.5m, Neon Medium',
+    '100k!, 90% 4.0d, Nm',
   );
   assertEquals(
     formatSkippedQuotaMarkdown(['gemini-4-hydrogen-medium'], 99600),
@@ -334,11 +338,66 @@ function testExtractModelEffortAndWarning() {
   };
   assertEquals(
     formatQuotaMarkdown(currGemini, null, ['gemini-4-neon-high']),
-    '⚠️ Thinking: High (not Medium)\nQuota: 90.0%, 4 d left, Neon High',
+    '⚠️ Thinking: High (not Medium)\n90% 4.0d, Nh',
   );
   assertEquals(
     formatSkippedQuotaMarkdown(['gemini-helium-low'], 50000),
     '⚠️ Thinking: Low (not Medium)\n50k, Quota: skipped | Model: Helium Low',
+  );
+}
+
+function testCompactFormatHelpersAndExampleLine() {
+  assertEquals(formatCompactDays('2027-01-06T19:12:00Z', '2027-01-02T12:00:00Z'), '4.3d');
+  assertEquals(formatCompactDays('2027-01-06T12:00:00Z', '2027-01-02T12:00:00Z'), '4.0d');
+  assertEquals(formatCompactDays('2027-01-02T12:30:00Z', '2027-01-02T12:00:00Z'), '<0.1d');
+  assertEquals(formatCompactDays('2027-01-01T12:00:00Z', '2027-01-02T12:00:00Z'), '');
+  assertEquals(formatCompactDays('', '2027-01-02T12:00:00Z'), '');
+
+  assertEquals(formatCompactHours('2027-01-02T15:30:00Z', '2027-01-02T12:00:00Z'), '3.5h');
+  assertEquals(formatCompactHours('2027-01-02T12:01:00Z', '2027-01-02T12:00:00Z'), '<0.1h');
+  assertEquals(formatCompactHours('2027-01-02T11:00:00Z', '2027-01-02T12:00:00Z'), '');
+  assertEquals(formatCompactHours('', '2027-01-02T12:00:00Z'), '');
+
+  assertEquals(formatCompactDeltaPp(-0.2), '0.2pp');
+  assertEquals(formatCompactDeltaPp(0), '0.0pp');
+  assertEquals(formatCompactDeltaPp(-0.01), '0.0pp');
+  assertEquals(formatCompactDeltaPp(10), '+10.0pp');
+
+  assertEquals(formatCompactModelCode('gemini-4-neon-medium'), 'Nm');
+  assertEquals(formatCompactModelCode('gemini-4-neon-high'), 'Nh');
+  assertEquals(formatCompactModelCode('gemini-4-carbon-medium'), 'Cm');
+  assertEquals(formatCompactModelCode('gemini-4-hydrogen-medium'), 'Hym');
+  assertEquals(formatCompactModelCode('gemini-helium-low'), 'Hel');
+  assertEquals(formatCompactModelCode('claude-sonnet-5-5-medium'), 'Som');
+  assertEquals(formatCompactModelCode('claude-opus-5-5-high'), 'Oph');
+  assertEquals(formatCompactModelCode('claude-haiku-4-5-low'), 'Hal');
+  assertEquals(formatCompactModelCode('gpt-5-high'), 'G5h');
+  assertEquals(formatCompactModelCode('Orchestrator (Neon)'), 'ON');
+  assertEquals(formatCompactModelCode('Orchestrator (Carbon)'), 'OC');
+  assertEquals(formatCompactModelCode('Orchestrator'), 'O');
+  assertEquals(formatCompactModelCode('custom-model'), 'custom-model');
+
+  const prevSnap = {
+    groupName: 'Gemini Models',
+    fiveHour: { remainingFraction: 0.51, resetTime: '2027-01-02T15:30:00Z' },
+    weekly: { remainingFraction: 0.812, resetTime: '2027-01-06T19:12:00Z' },
+    measuredAt: '2027-01-02T11:58:00Z',
+  };
+  const currSnap = {
+    groupName: 'Gemini Models',
+    fiveHour: { remainingFraction: 0.5, resetTime: '2027-01-02T15:30:00Z' },
+    weekly: { remainingFraction: 0.81, resetTime: '2027-01-06T19:12:00Z' },
+    measuredAt: '2027-01-02T12:00:00Z',
+  };
+  assertEquals(
+    formatQuotaMarkdown(
+      currSnap,
+      prevSnap,
+      ['gemini-4-neon-medium'],
+      5,
+      { contextTokens: 45000, contextDeltaTokens: 5000, cacheHit: true, cacheHitPct: 90 },
+    ),
+    '45k, 81% 4.3d, 50% 3.5h, 0.2pp Nm',
   );
 }
 
@@ -352,5 +411,6 @@ export function runUsageFormatTests() {
     testFormatShortModelNameAndModelsTag,
     testFormatQuotaMarkdownWithModels,
     testExtractModelEffortAndWarning,
+    testCompactFormatHelpersAndExampleLine,
   ]);
 }

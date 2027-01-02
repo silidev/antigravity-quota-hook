@@ -381,46 +381,174 @@ export function formatContextPrefix(contextInfo) {
 }
 
 /**
- * Builds the single-line chat quota message (weekly quota only), e.g.
- * "100k!, Claude: 43.8%, -2.2pp, 5 d left, Pause 2.9m, Sonnet 5.5 Low, 0.3m".
+ * Compact days left (e.g. "4.3d", "4.0d", "<0.1d") from resetTime and measuredAt.
+ */
+export function formatCompactDays(resetTimeIso, measuredAtIso) {
+  if (typeof resetTimeIso !== 'string' || !resetTimeIso.trim()) {
+    return '';
+  }
+  const resetDate = new Date(resetTimeIso);
+  const measuredDate = measuredAtIso ? new Date(measuredAtIso) : new Date();
+  if (Number.isNaN(resetDate.getTime()) || Number.isNaN(measuredDate.getTime())) {
+    return '';
+  }
+  const diffMs = resetDate.getTime() - measuredDate.getTime();
+  if (diffMs <= 0) {
+    return '';
+  }
+  const roundedTenths = Math.round((diffMs / 86_400_000) * 10) / 10;
+  return roundedTenths === 0 ? '<0.1d' : `${roundedTenths.toFixed(1)}d`;
+}
+
+/**
+ * Compact hours left (e.g. "3.5h", "<0.1h") from resetTime and measuredAt.
+ */
+export function formatCompactHours(resetTimeIso, measuredAtIso) {
+  if (typeof resetTimeIso !== 'string' || !resetTimeIso.trim()) {
+    return '';
+  }
+  const resetDate = new Date(resetTimeIso);
+  const measuredDate = measuredAtIso ? new Date(measuredAtIso) : new Date();
+  if (Number.isNaN(resetDate.getTime()) || Number.isNaN(measuredDate.getTime())) {
+    return '';
+  }
+  const diffMs = resetDate.getTime() - measuredDate.getTime();
+  if (diffMs <= 0) {
+    return '';
+  }
+  const roundedTenths = Math.round((diffMs / 3_600_000) * 10) / 10;
+  return roundedTenths === 0 ? '<0.1h' : `${roundedTenths.toFixed(1)}h`;
+}
+
+/**
+ * Compact delta in percentage points: omits '-' for consumption, keeps '+' for refill/reset.
+ */
+export function formatCompactDeltaPp(deltaPp) {
+  const rounded = Math.round(deltaPp * 10) / 10;
+  if (rounded === 0) {
+    return '0.0pp';
+  }
+  const formatted = Math.abs(rounded).toFixed(1);
+  return rounded > 0 ? `+${formatted}pp` : `${formatted}pp`;
+}
+
+const COMPACT_EFFORT_MAP = {
+  low: 'l',
+  medium: 'm',
+  high: 'h',
+  xhigh: 'x',
+};
+
+const COMPACT_FAMILY_MAP = {
+  neon: 'N',
+  carbon: 'C',
+  helium: 'He',
+  hydrogen: 'Hy',
+  opus: 'Op',
+  sonnet: 'So',
+  haiku: 'Ha',
+};
+
+/**
+ * Formats a model ID or display name into a super-compact code (e.g. "Nm", "Hym", "Hel", "Som", "ON").
+ */
+export function formatCompactModelCode(modelId) {
+  if (typeof modelId !== 'string') {
+    return '';
+  }
+  const trimmed = modelId.trim();
+  if (!trimmed) {
+    return '';
+  }
+
+  const orchMatch = trimmed.match(/^orchestrator(?:\s*\(([a-z]+)\))?$/i);
+  if (orchMatch) {
+    const sub = orchMatch[1]?.toLowerCase();
+    if (sub === 'neon') return 'ON';
+    if (sub === 'carbon') return 'OC';
+    return 'O';
+  }
+
+  const shortName = formatShortModelName(trimmed);
+  const familyMatch = shortName.match(/^(?:Claude\s+)?(Neon|Carbon|Helium|Hydrogen|Opus|Sonnet|Haiku)(?:\s+[\d.]+)?\s+(XHigh|High|Medium|Low)$/i);
+  if (familyMatch) {
+    const familyCode = COMPACT_FAMILY_MAP[familyMatch[1].toLowerCase()];
+    const effortLetter = COMPACT_EFFORT_MAP[familyMatch[2].toLowerCase()];
+    if (familyCode && effortLetter) {
+      return `${familyCode}${effortLetter}`;
+    }
+  }
+
+  const gptMatch = shortName.match(/^GPT-(\d+(?:[.-]\d+)*)\s+(XHigh|High|Medium|Low)$/i);
+  if (gptMatch) {
+    const effortLetter = COMPACT_EFFORT_MAP[gptMatch[2].toLowerCase()];
+    if (effortLetter) {
+      return `G${gptMatch[1]}${effortLetter}`;
+    }
+  }
+
+  return shortName;
+}
+
+function formatBucketCompact(bucket, measuredAtIso, unit) {
+  if (!bucket || typeof bucket.remainingFraction !== 'number') {
+    return '';
+  }
+  const pct = `${Math.round(bucket.remainingFraction * 100)}%`;
+  const timeLeft =
+    unit === 'd'
+      ? formatCompactDays(bucket.resetTime, measuredAtIso)
+      : formatCompactHours(bucket.resetTime, measuredAtIso);
+  return timeLeft ? `${pct} ${timeLeft}` : pct;
+}
+
+/**
+ * Builds the ultra-compact single-line chat quota message, e.g.
+ * "45k, 81% 4.3d, 50% 3.5h, 0.2pp Nm".
  */
 export function formatQuotaMarkdown(
   currSnapshot,
   prevSnapshot,
   turnModels = [],
-  idleGapMin = null,
+  _idleGapMin = null,
   contextInfo = null,
 ) {
-  const group = currSnapshot?.groupName ?? '';
-  const isGemini = /gemini/i.test(group);
-  const label = isGemini ? 'Quota' : (group.trim().split(/\s+/)[0] || 'Quota');
+  const contextTokens =
+    typeof contextInfo === 'number' ? contextInfo : contextInfo?.contextTokens;
+  const contextBase = formatContextTokensK(contextTokens);
+  const contextPart = contextBase
+    ? contextTokens >= CONTEXT_WARN_TOKENS
+      ? `${contextBase}!`
+      : contextBase
+    : '';
 
-  const parts = [
-    formatWeeklyPart(prevSnapshot?.weekly ?? null, currSnapshot?.weekly ?? null),
-  ];
-  const daysLeft = formatDaysLeft(
-    currSnapshot?.weekly?.resetTime ?? '',
-    currSnapshot?.measuredAt ?? '',
+  const weeklyPart =
+    formatBucketCompact(currSnapshot?.weekly, currSnapshot?.measuredAt, 'd') || 'N/A';
+  const fiveHourPart = formatBucketCompact(
+    currSnapshot?.fiveHour,
+    currSnapshot?.measuredAt,
+    'h',
   );
-  if (daysLeft) parts.push(daysLeft);
-  if (typeof idleGapMin === 'number' && Number.isFinite(idleGapMin) && idleGapMin >= 0) {
-    parts.push(`Pause ${idleGapMin.toFixed(1)}m`);
-  }
-  const labels = [];
+
+  const delta = computeBucketDelta(
+    prevSnapshot?.weekly ?? null,
+    currSnapshot?.weekly ?? null,
+  );
+  const deltaText = delta.kind === 'delta' ? formatCompactDeltaPp(delta.deltaPp) : '';
+
+  const modelCodes = [];
   for (const model of Array.isArray(turnModels) ? turnModels : []) {
-    const name = formatShortModelName(model).replace(/^Claude /, '');
-    if (name && !labels.includes(name)) labels.push(name);
+    const code = formatCompactModelCode(model);
+    if (code && !modelCodes.includes(code)) {
+      modelCodes.push(code);
+    }
   }
-  if (labels.length) parts.push(labels.join(' → '));
-  const elapsed = formatElapsedMinutes(
-    prevSnapshot?.measuredAt ?? '',
-    currSnapshot?.measuredAt ?? '',
-  );
-  if (elapsed) parts.push(elapsed.replace(/ min$/, 'm'));
+  const modelsText = modelCodes.join('→');
+  const tailPart = [deltaText, modelsText].filter(Boolean).join(' ');
 
-  const line = `${label}: ${parts.join(', ')}`;
-  const contextTag = formatContextPrefix(contextInfo);
-  const quotaLine = contextTag ? `${contextTag}, ${line}` : line;
+  const quotaLine = [contextPart, weeklyPart, fiveHourPart, tailPart]
+    .filter(Boolean)
+    .join(', ');
   const effortWarning = formatEffortWarning(turnModels);
   return effortWarning ? `${effortWarning}\n${quotaLine}` : quotaLine;
 }

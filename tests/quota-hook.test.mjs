@@ -243,7 +243,7 @@ async function testPostInvocationSuccessReturnsQuotaBanner() {
 
     assertEquals(
       result,
-      buildInjectUserMessage('⚠️ Thinking: High (not Medium)\nQuota: 90.0%, 4 d left, Neon High'),
+      buildInjectUserMessage('⚠️ Thinking: High (not Medium)\n90% 4.0d, Nh'),
       'Successful PostInvocation outputs formatted quota banner with model',
     );
   } finally {
@@ -316,7 +316,7 @@ async function testPostInvocationMixedPlanExecuteTurnMeasuresAndListsAllModels()
     assertEquals(usageCalls, 1, 'Mixed turn executes agy usage');
     assertEquals(
       result,
-      buildInjectUserMessage('Quota: 91.0%, 4 d left, Neon Medium → Hydrogen Medium'),
+      buildInjectUserMessage('91% 4.0d, Nm→Hym'),
       'Mixed turn lists all models in order',
     );
   } finally {
@@ -494,7 +494,7 @@ async function testHydrogenMediumIsMeasuredOnPreAndPostInvocation() {
     assertEquals(usageCalls, 2, 'PostInvocation measures Hydrogen Medium');
     assertEquals(
       postResult,
-      buildInjectUserMessage('Quota: 89.5%, -0.5pp, 4 d left, Hydrogen Medium, 1.0m'),
+      buildInjectUserMessage('90% 4.0d, 0.5pp Hym'),
       'PostInvocation displays quota banner for Hydrogen Medium',
     );
   } finally {
@@ -589,7 +589,7 @@ async function testWakeupNeonTurnMeasuresFromWakeupTurnStart() {
     assertEquals(callIndex, 2, 'PostInvocation measures wakeup end snapshot');
     assertEquals(
       postResult,
-      buildInjectUserMessage('Quota: 79.5%, -0.5pp, 6 d left, Neon Medium, 0.5m'),
+      buildInjectUserMessage('80% 5.5d, 0.5pp Nm'),
       'PostInvocation computes elapsed and delta against wakeup PreInvocation snapshot',
     );
   } finally {
@@ -664,7 +664,7 @@ async function testMixedPlanExecuteWithSystemMessagePreservesAllModels() {
     assertEquals(usageCalls, 1, 'Mixed turn with mid-turn SYSTEM_MESSAGE executes agy usage');
     assertEquals(
       result,
-      buildInjectUserMessage('Quota: 91.0%, 4 d left, Neon Medium → Hydrogen Medium'),
+      buildInjectUserMessage('91% 4.0d, Nm→Hym'),
       'Mixed turn with mid-turn SYSTEM_MESSAGE preserves Neon Medium → Hydrogen Medium',
     );
   } finally {
@@ -729,7 +729,7 @@ async function testPostInvocationPrependsContextTokensK() {
 
     assertEquals(
       result,
-      buildInjectUserMessage('⚠️ Thinking: High (not Medium)\n100k!, Quota: 90.0%, 4 d left, Neon High'),
+      buildInjectUserMessage('⚠️ Thinking: High (not Medium)\n100k!, 90% 4.0d, Nh'),
       'Prepends rounded context tokens with warn marker, comma, and no label',
     );
   } finally {
